@@ -56,6 +56,7 @@ pip install tsugite-cli                  # or plain pip
 | `tsugite-cli[daemon]` | Daemon: HTTP API, web UI, scheduler, jobs, terminals (pty), sandbox, Discord |
 | `tsugite-cli[web]` | `web_search` + YouTube transcripts |
 | `tsugite-cli[sandbox]` | [Hozo](https://github.com/justyns/hozo) sandbox backend (needs `bwrap` on Linux; macOS uses the built-in `sandbox-exec`) |
+| `tsugite-cli[computer]` | Computer use: drive a virtual Linux desktop in a container (needs podman or docker) |
 | `tsugite-cli[all]` | Everything above plus the optional tmux + provider plugins |
 
 ```bash

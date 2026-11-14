@@ -17,6 +17,7 @@ members = [
     "tsugite-claude-code",
     "tsugite-cli",
     "tsugite-codex-cli",
+    "tsugite-computer",
     "tsugite-cursor",
     "tsugite-daemon",
     "tsugite-discord",
@@ -2686,6 +2687,7 @@ all = [
     { name = "tsugite-acp" },
     { name = "tsugite-claude-code" },
     { name = "tsugite-codex-cli" },
+    { name = "tsugite-computer" },
     { name = "tsugite-cursor" },
     { name = "tsugite-daemon" },
     { name = "tsugite-discord" },
@@ -2697,6 +2699,9 @@ all = [
 ]
 claude-code = [
     { name = "tsugite-claude-code" },
+]
+computer = [
+    { name = "tsugite-computer" },
 ]
 daemon = [
     { name = "tsugite-daemon" },
@@ -2727,6 +2732,7 @@ dev = [
     { name = "tsugite-cc-driver" },
     { name = "tsugite-claude-code" },
     { name = "tsugite-codex-cli" },
+    { name = "tsugite-computer" },
     { name = "tsugite-cursor" },
     { name = "tsugite-daemon" },
     { name = "tsugite-discord" },
@@ -2761,6 +2767,8 @@ requires-dist = [
     { name = "tsugite-claude-code", marker = "extra == 'all'", editable = "plugins/tsugite-claude-code" },
     { name = "tsugite-claude-code", marker = "extra == 'claude-code'", editable = "plugins/tsugite-claude-code" },
     { name = "tsugite-codex-cli", marker = "extra == 'all'", editable = "plugins/tsugite-codex-cli" },
+    { name = "tsugite-computer", marker = "extra == 'all'", editable = "plugins/tsugite-computer" },
+    { name = "tsugite-computer", marker = "extra == 'computer'", editable = "plugins/tsugite-computer" },
     { name = "tsugite-cursor", marker = "extra == 'all'", editable = "plugins/tsugite-cursor" },
     { name = "tsugite-daemon", marker = "extra == 'all'", editable = "plugins/tsugite-daemon" },
     { name = "tsugite-daemon", marker = "extra == 'daemon'", editable = "plugins/tsugite-daemon" },
@@ -2778,7 +2786,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.12" },
     { name = "tzlocal", specifier = ">=5.3.1" },
 ]
-provides-extras = ["web", "sandbox", "daemon", "discord", "claude-code", "all"]
+provides-extras = ["web", "sandbox", "daemon", "discord", "computer", "claude-code", "all"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2794,6 +2802,7 @@ dev = [
     { name = "tsugite-cc-driver", editable = "plugins/tsugite-cc-driver" },
     { name = "tsugite-claude-code", editable = "plugins/tsugite-claude-code" },
     { name = "tsugite-codex-cli", editable = "plugins/tsugite-codex-cli" },
+    { name = "tsugite-computer", editable = "plugins/tsugite-computer" },
     { name = "tsugite-cursor", editable = "plugins/tsugite-cursor" },
     { name = "tsugite-daemon", editable = "plugins/tsugite-daemon" },
     { name = "tsugite-discord", editable = "plugins/tsugite-discord" },
@@ -2812,6 +2821,17 @@ dev = [
 name = "tsugite-codex-cli"
 version = "0.29.0"
 source = { editable = "plugins/tsugite-codex-cli" }
+dependencies = [
+    { name = "tsugite-cli" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tsugite-cli", editable = "." }]
+
+[[package]]
+name = "tsugite-computer"
+version = "0.27.1"
+source = { editable = "plugins/tsugite-computer" }
 dependencies = [
     { name = "tsugite-cli" },
 ]

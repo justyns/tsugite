@@ -41,6 +41,9 @@ daemon = [
 discord = [
   "tsugite-discord",
 ]
+computer = [
+  "tsugite-computer",
+]
 claude-code = [
   "tsugite-claude-code",
 ]
@@ -52,6 +55,7 @@ all = [
   "tsugite-daemon",
   "tsugite-discord",
   "tsugite-tmux",
+  "tsugite-computer",
   "tsugite-acp",
   "tsugite-claude-code",
   "tsugite-codex-cli",
@@ -85,6 +89,7 @@ members = ["plugins/*"]
 [tool.uv.sources]
 tsugite-cli = { workspace = true }
 tsugite-tmux = { workspace = true }
+tsugite-computer = { workspace = true }
 tsugite-acp = { workspace = true }
 tsugite-claude-code = { workspace = true }
 tsugite-codex-cli = { workspace = true }
@@ -174,6 +179,7 @@ paths = [
   "plugins/tsugite-cc-driver/tsugite_cc_driver",
   "plugins/tsugite-claude-code/tsugite_claude_code",
   "plugins/tsugite-codex-cli/tsugite_codex_cli",
+  "plugins/tsugite-computer/tsugite_computer",
   "plugins/tsugite-cursor/tsugite_cursor",
   "plugins/tsugite-daemon/tsugite_daemon",
   "plugins/tsugite-discord/tsugite_discord",
@@ -268,6 +274,7 @@ dev = [
   "ruff>=0.1",
   "vulture>=2.14",
   "tsugite-tmux",
+  "tsugite-computer",
   "tsugite-acp",
   "tsugite-claude-code",
   "tsugite-codex-cli",

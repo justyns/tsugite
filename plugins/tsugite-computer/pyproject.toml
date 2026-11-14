@@ -1,0 +1,27 @@
+[project]
+name = "tsugite-computer"
+version = "0.27.1"
+description = "Tsugite plugin: computer use tools that drive a virtual Linux desktop in a container"
+authors = [{ name = "Justyn Shull" }]
+requires-python = ">=3.11"
+dependencies = ["tsugite-cli==0.27.1"]
+
+[project.entry-points."tsugite.plugins"]
+computer = "tsugite_computer"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tsugite_computer"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/tsugite_computer",
+  "/docker",
+  "/pyproject.toml",
+]
+
+[tool.uv.sources]
+tsugite-cli = { workspace = true }

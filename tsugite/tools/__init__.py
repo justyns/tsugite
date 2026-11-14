@@ -271,6 +271,7 @@ _OPTIONAL_CATEGORIES = {
     "jobs",
     "secrets",
     "tmux",
+    "computer",
     "terminal",
     "onlyoffice",
     "forge",
