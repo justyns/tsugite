@@ -53,7 +53,15 @@ test('keyboard focus reaching the strip asks for a peek too', async () => {
   const p = props();
   const { container } = await render(CollapsedRail, p);
   (container.querySelector('[data-testid="rail-expand"]') as HTMLElement).focus();
-  expect(p.onHoverStart).toHaveBeenCalled();
+  expect(p.onHoverStart).toHaveBeenCalledWith(true);
+});
+
+test('a tap focusing the strip does not ask for a keyboard peek', async () => {
+  const p = props();
+  await render(CollapsedRail, p);
+  await page.getByTestId('rail-expand').click();
+  await expect.element(page.getByTestId('rail-expand')).toHaveFocus();
+  expect(p.onHoverStart).not.toHaveBeenCalledWith(true);
 });
 
 test('clicking the strip pins the rail open', async () => {

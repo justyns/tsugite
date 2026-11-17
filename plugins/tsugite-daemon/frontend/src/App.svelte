@@ -561,7 +561,7 @@
         {narrow}
         onActivate={openView}
         onToggleCollapsed={pinNav}
-        onHoverStart={() => railPeek.enter('nav')}
+        onHoverStart={(viaFocus) => railPeek.enter('nav', viaFocus)}
         onHoverEnd={() => railPeek.leave()}
         onOpenSettings={() => (settingsOpen = true)}
         {keystripCost}
@@ -588,7 +588,7 @@
               <CollapsedRail
                 view={shellView.workspaceView}
                 peeking={railPeek.open === 'rail'}
-                onHoverStart={() => railPeek.enter('rail')}
+                onHoverStart={(viaFocus) => railPeek.enter('rail', viaFocus)}
                 onHoverEnd={() => railPeek.leave()}
                 onPin={pinRail}
                 {focusedSessionId}

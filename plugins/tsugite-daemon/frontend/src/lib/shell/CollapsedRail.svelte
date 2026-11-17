@@ -24,7 +24,7 @@
   }: {
     view: WorkspaceView;
     peeking?: boolean;
-    onHoverStart: () => void;
+    onHoverStart: (viaFocus?: boolean) => void;
     onHoverEnd: () => void;
     onPin: () => void;
     focusedSessionId: string | null;
@@ -41,6 +41,10 @@
   // Unmounting with the pointer still on the rail fires no mouseleave.
   $effect(() => () => onHoverEnd());
 
+  function onFocusIn(event: FocusEvent) {
+    if ((event.target as HTMLElement).matches(':focus-visible')) onHoverStart(true);
+  }
+
   function onFocusOut(event: FocusEvent) {
     const next = event.relatedTarget;
     if (next instanceof Node && root?.contains(next)) return;
@@ -51,9 +55,9 @@
 <div
   class="peek-host"
   bind:this={root}
-  onmouseenter={onHoverStart}
+  onmouseenter={() => onHoverStart()}
   onmouseleave={onHoverEnd}
-  onfocusin={onHoverStart}
+  onfocusin={onFocusIn}
   onfocusout={onFocusOut}
   role="presentation"
 >

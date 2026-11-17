@@ -38,7 +38,7 @@
     /** Opens the clicked view; forwarded to each NavItem. */
     onActivate?: (id: string) => void;
     onToggleCollapsed?: () => void;
-    onHoverStart?: () => void;
+    onHoverStart?: (viaFocus?: boolean) => void;
     onHoverEnd?: () => void;
     onOpenSettings: () => void;
     /** Today's cost/tokens, pre-formatted; forwarded to KeyStrip. */
@@ -55,6 +55,10 @@
 
   function hoverStart() {
     if (collapsed) onHoverStart?.();
+  }
+
+  function onFocusIn(event: FocusEvent) {
+    if (collapsed && (event.target as HTMLElement).matches(':focus-visible')) onHoverStart?.(true);
   }
 
   function hoverEnd() {
@@ -78,7 +82,7 @@
   bind:this={root}
   onmouseenter={hoverStart}
   onmouseleave={hoverEnd}
-  onfocusin={hoverStart}
+  onfocusin={onFocusIn}
   onfocusout={onFocusOut}
 >
   <div class="rail-body">

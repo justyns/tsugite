@@ -97,7 +97,21 @@ test('keyboard focus reaching a collapsed rail asks for a peek', async () => {
     onHoverStart,
   });
   (container.querySelector('.rail-collapse') as HTMLElement).focus();
-  expect(onHoverStart).toHaveBeenCalled();
+  expect(onHoverStart).toHaveBeenCalledWith(true);
+});
+
+test('a tap focusing a collapsed rail does not ask for a keyboard peek', async () => {
+  const onHoverStart = vi.fn();
+  const { container } = await render(NavRail, {
+    ...base,
+    collapsed: true,
+    onToggleCollapsed: vi.fn(),
+    onHoverStart,
+  });
+  const toggle = container.querySelector('.rail-collapse') as HTMLElement;
+  await userEvent.click(toggle);
+  expect(document.activeElement).toBe(toggle);
+  expect(onHoverStart).not.toHaveBeenCalledWith(true);
 });
 
 test('an expanded rail has nothing to peek, so hovering it asks for nothing', async () => {

@@ -66,10 +66,13 @@ describe('railPeek', () => {
     expect(peek.open).toBeNull();
   });
 
-  test('a coarse pointer never peeks', () => {
+  test('a coarse pointer never peeks, but keyboard focus does', () => {
     const peek = new RailPeek();
     peek.enter('rail');
     vi.advanceTimersByTime(OPEN_DELAY);
     expect(peek.open).toBeNull();
+    peek.enter('rail', true);
+    vi.advanceTimersByTime(OPEN_DELAY);
+    expect(peek.open).toBe('rail');
   });
 });

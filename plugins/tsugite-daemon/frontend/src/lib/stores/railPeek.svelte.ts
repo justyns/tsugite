@@ -1,5 +1,5 @@
 /**
- * Hover-to-peek state for the two collapsed rails (nav and context). Nothing here
+ * Hover- and focus-to-peek state for the two collapsed rails (nav and context). Nothing here
  * is persisted, and it never touches the collapsed flags in shellView.
  */
 export type PeekKind = 'nav' | 'rail';
@@ -14,8 +14,9 @@ export class RailPeek {
   hoverable = $state(false);
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  enter(kind: PeekKind): void {
-    if (!this.hoverable) return;
+  /** Only a pointer needs `hoverable`. Keyboard focus always peeks. */
+  enter(kind: PeekKind, viaFocus = false): void {
+    if (!viaFocus && !this.hoverable) return;
     this.clear();
     if (this.open === kind) return;
     this.timer = setTimeout(() => {
