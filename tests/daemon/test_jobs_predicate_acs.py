@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from tsugite_daemon.job_predicates import _evaluate_predicate, _parse_ac_predicate, partition_acs
-from tsugite_daemon.job_prompts import _build_verifier_prompt
+from tsugite_daemon.job_prompts import _build_verifier_prompt, build_worker_prompt
 from tsugite_daemon.job_store import Job, JobState, JobStore
 from tsugite_daemon.jobs_orchestrator import JobsOrchestrator
 from tsugite_daemon.session_store import Session, SessionStatus
@@ -641,3 +641,9 @@ def test_predicate_cwd_resolution_uses_worktree_then_repo(tmp_path):
 
     job_with_neither = Job(id="j", parent_session_id="p", prompt="x")
     assert _resolve_predicate_cwd(job_with_neither) is None
+
+
+def test_worker_prompt_lists_criteria_without_verifier_claim():
+    prompt = build_worker_prompt("Do it", ["be done"], None)
+    assert "verifier" not in prompt
+    assert "Acceptance criteria:\n1. be done" in prompt

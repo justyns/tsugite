@@ -19,7 +19,7 @@ def build_worker_prompt(prompt: str, acceptance_criteria: list, repo: Optional[s
     parts = [prompt]
     if acceptance_criteria:
         parts.append("")
-        parts.append("Acceptance criteria (the verifier will grade your work against these):")
+        parts.append("Acceptance criteria:")
         for i, ac in enumerate(acceptance_criteria, 1):
             parts.append(f"{i}. {ac_text(ac)}")
     if repo:

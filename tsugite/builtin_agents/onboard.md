@@ -2,6 +2,7 @@
 name: onboard
 description: Interactive workspace onboarding
 spawnable: false
+extends: none
 max_turns: 15
 tools:
   - read_file

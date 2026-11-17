@@ -1,5 +1,7 @@
 """Tests for built-in agents."""
 
+import pytest
+
 from tsugite.agent_inheritance import find_agent_file, get_builtin_agents_path
 from tsugite.agent_utils import list_local_agents
 from tsugite.md_agents import parse_agent_file
@@ -188,3 +190,16 @@ class TestJobVerifierAgent:
         content_lower = agent.content.lower()
         assert "read_file" in content_lower
         assert "inspect" in content_lower
+
+
+@pytest.mark.parametrize(
+    "name,tools",
+    [
+        ("job_worker", {"read_file", "list_files", "write_file", "edit_file", "run", "http_request", "web_search"}),
+        ("onboard", {"read_file", "write_file", "return_value", "send_message"}),
+    ],
+)
+def test_builtin_agent_does_not_inherit_default_tools(name, tools):
+    agent = parse_agent_file(get_builtin_agents_path() / f"{name}.md")
+    assert set(agent.config.tools) == tools
+    assert agent.config.extends == "none"
