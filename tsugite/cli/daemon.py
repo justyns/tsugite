@@ -1,5 +1,6 @@
 """Daemon management CLI commands."""
 
+import json
 import logging
 import os
 import re
@@ -10,6 +11,7 @@ from typing import Optional
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 
 from tsugite.daemon_client import DaemonClient, DaemonError
@@ -416,8 +418,116 @@ schedule_app = typer.Typer(help="Manage daemon schedules")
 daemon_app.add_typer(schedule_app, name="schedule")
 
 
+job_app = typer.Typer(help="Spawn, list and cancel daemon jobs")
+daemon_app.add_typer(job_app, name="job")
+
+
 session_app = typer.Typer(help="Manage daemon sessions")
 daemon_app.add_typer(session_app, name="session")
+
+
+def _cell(value) -> str:
+    """Escape Rich markup and drop control characters from daemon-supplied text."""
+    return escape(re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", str(value)))
+
+
+@job_app.command("spawn")
+def job_spawn(
+    agent: str = typer.Argument(help="Agent to run the job"),
+    prompt: str = typer.Argument(help="Task for the job"),
+    ac: Optional[list[str]] = typer.Option(None, "--ac", help="Acceptance criterion (repeatable)"),
+    executor: Optional[str] = typer.Option(None, "--executor", help="Job executor, e.g. cc"),
+    repo: Optional[str] = typer.Option(None, "--repo", help="Repository for the job"),
+    model: Optional[str] = typer.Option(None, "--model", help="Model override"),
+    effort: Optional[str] = typer.Option(None, "--effort", help="Reasoning effort"),
+    timeout_minutes: Optional[int] = typer.Option(None, "--timeout-minutes", help="Job timeout in minutes"),
+    max_attempts: Optional[int] = typer.Option(None, "--max-attempts", help="Maximum verification attempts"),
+    user_id: str = typer.Option("web-anonymous", "--user", "-u", help="User ID that owns the job"),
+    host: Optional[str] = HOST_OPTION,
+    port: Optional[int] = PORT_OPTION,
+    token: Optional[str] = TOKEN_OPTION,
+):
+    """Spawn a job and print its id."""
+    fields = dict(
+        agent=agent,
+        acceptance_criteria=ac,
+        executor=executor,
+        repo=repo,
+        model=model,
+        effort=effort,
+        timeout_minutes=timeout_minutes,
+        max_attempts=max_attempts,
+    )
+    with _daemon_errors():
+        job = DaemonClient(host, port, token).create_job(
+            user_id, prompt, **{k: v for k, v in fields.items() if v is not None}
+        )
+    console.print(job["job_id"])
+
+
+@job_app.command("list")
+def job_list(
+    state: Optional[str] = typer.Option(None, "--state", help="Job state, or stuck/active/resolved/open"),
+    limit: Optional[int] = typer.Option(None, "--limit", help="Maximum jobs to return (0 = all)"),
+    host: Optional[str] = HOST_OPTION,
+    port: Optional[int] = PORT_OPTION,
+    token: Optional[str] = TOKEN_OPTION,
+):
+    """List jobs, newest first."""
+    from rich.table import Table
+
+    with _daemon_errors():
+        jobs = DaemonClient(host, port, token).list_jobs(state, limit)
+    if not jobs:
+        console.print("No jobs")
+        return
+
+    table = Table(show_header=True, header_style="bold")
+    table.add_column("ID", style="cyan")
+    table.add_column("State")
+    table.add_column("Agent")
+    table.add_column("Prompt")
+    for j in jobs:
+        table.add_row(_cell(j["job_id"]), _cell(j["state"]), _cell(j.get("agent") or ""), _cell(j["prompt"]))
+    console.print(table)
+
+
+@job_app.command("get")
+def job_get(
+    job_id: str = typer.Argument(help="Job ID"),
+    host: Optional[str] = HOST_OPTION,
+    port: Optional[int] = PORT_OPTION,
+    token: Optional[str] = TOKEN_OPTION,
+):
+    """Show job details."""
+    with _daemon_errors():
+        data = DaemonClient(host, port, token).get_job(job_id)
+
+    console.print(f"[bold]{_cell(data['job_id'])}[/bold]")
+    console.print(f"  state:    {_cell(data['state'])}")
+    console.print(f"  agent:    {_cell(data.get('agent') or '-')}")
+    console.print(f"  prompt:   {_cell(data['prompt'])}")
+    console.print(f"  attempts: {data['verify_attempts']}/{data['max_attempts']}")
+    if data.get("pending_question"):
+        console.print(f"  question: {_cell(data['pending_question'])}")
+    if data.get("result"):
+        console.print(f"  result:   {_cell(json.dumps(data['result'], ensure_ascii=False))}")
+    if data.get("error"):
+        console.print(f"  error:    [red]{_cell(data['error'])}[/red]")
+
+
+@job_app.command("cancel")
+def job_cancel(
+    job_id: str = typer.Argument(help="Job ID"),
+    reason: Optional[str] = typer.Option(None, "--reason", help="Cancellation reason"),
+    host: Optional[str] = HOST_OPTION,
+    port: Optional[int] = PORT_OPTION,
+    token: Optional[str] = TOKEN_OPTION,
+):
+    """Cancel a job."""
+    with _daemon_errors():
+        DaemonClient(host, port, token).cancel_job(job_id, reason)
+    console.print(f"[green]✓[/green] Cancelled job [cyan]{_cell(job_id)}[/cyan]")
 
 
 @session_app.command("set-primary")
@@ -664,11 +774,11 @@ def schedule_show(
         data = DaemonClient(host, port, token).get_schedule(schedule_id)
 
     console.print(f"[bold]{data['id']}[/bold]")
-    console.print(f"  agent:    {data['agent']}")
-    console.print(f"  prompt:   {data['prompt']}")
+    console.print(f"  agent:    {escape(data['agent'])}")
+    console.print(f"  prompt:   {escape(data['prompt'])}")
     console.print(f"  type:     {data['schedule_type']}")
     if data.get("cron_expr"):
-        console.print(f"  cron:     {data['cron_expr']}")
+        console.print(f"  cron:     {escape(data['cron_expr'])}")
     if data.get("run_at"):
         console.print(f"  run at:   {data['run_at']}")
     console.print(f"  timezone: {data['timezone']}")
@@ -676,13 +786,13 @@ def schedule_show(
     console.print(f"  next run: {data.get('next_run') or '-'}")
     console.print(f"  last run: {data.get('last_run') or '-'}")
     if data.get("notify"):
-        console.print(f"  notify:   {', '.join(data['notify'])}")
+        console.print(f"  notify:   {escape(', '.join(data['notify']))}")
     if data.get("notify_tool"):
         console.print("  notify_tool: [green]yes[/green]")
     if data.get("last_status"):
-        console.print(f"  status:   {data['last_status']}")
+        console.print(f"  status:   {escape(data['last_status'])}")
     if data.get("last_error"):
-        console.print(f"  error:    [red]{data['last_error']}[/red]")
+        console.print(f"  error:    [red]{escape(data['last_error'])}[/red]")
 
 
 token_app = typer.Typer(help="Manage API authentication tokens")

@@ -185,6 +185,92 @@ def test_chat_returns_queue_receipt_for_busy_session():
         assert DaemonClient().chat("hello") == receipt
 
 
+def test_cli_job_spawn_posts_to_jobs_and_prints_id():
+    with stub_daemon(b'{"job_id": "j1"}') as urlopen:
+        result = CliRunner().invoke(
+            app, ["daemon", "job", "spawn", "coder", "fix it", "--ac", "a", "--ac", "b", "--executor", "cc"]
+        )
+    assert result.exit_code == 0 and result.output.strip() == "j1"
+    req = sent(urlopen)
+    assert (req.get_method(), req.full_url.endswith("/api/jobs")) == ("POST", True)
+    assert json.loads(req.data) == {
+        "user_id": "web-anonymous",
+        "task": "fix it",
+        "agent": "coder",
+        "acceptance_criteria": ["a", "b"],
+        "executor": "cc",
+    }
+
+
+@pytest.mark.parametrize(
+    "args, method, path_suffix, reply",
+    [
+        (["list", "--state", "active"], "GET", "/api/jobs?state=active", b'{"jobs": []}'),
+        (
+            ["get", "j1"],
+            "GET",
+            "/api/jobs/j1",
+            b'{"job_id": "j1", "state": "done", "prompt": "p", "verify_attempts": 1, "max_attempts": 3}',
+        ),
+        (["cancel", "j1"], "POST", "/api/jobs/j1/cancel", b'{"status": "cancelled"}'),
+    ],
+)
+def test_cli_job_commands_call_the_job_routes(args, method, path_suffix, reply):
+    with stub_daemon(reply) as urlopen:
+        result = CliRunner().invoke(app, ["daemon", "job", *args])
+    assert result.exit_code == 0
+    req = sent(urlopen)
+    assert req.get_method() == method and req.full_url.endswith(path_suffix)
+
+
+@pytest.mark.parametrize(
+    "args, reply, expected",
+    [
+        (
+            ["job", "get", "j1"],
+            {
+                "job_id": "j[/]",
+                "state": "failed",
+                "agent": "a[/]",
+                "prompt": "fix list[str] typing",
+                "verify_attempts": 1,
+                "max_attempts": 3,
+                "result": {"summary": "did [/] it"},
+                "error": "bad [/] tag",
+            },
+            ("j[/]", "a[/]", "fix list[str] typing", "did [/] it", "bad [/] tag"),
+        ),
+        (
+            ["job", "list"],
+            {"jobs": [{"job_id": "j1", "state": "done", "agent": "a[/]", "prompt": "fix list[str]"}]},
+            ("a[/]", "fix list[str]"),
+        ),
+        (
+            ["schedule", "show", "s1"],
+            {
+                "id": "s1",
+                "agent": "a[/]",
+                "prompt": "fix list[str]",
+                "schedule_type": "cron",
+                "cron_expr": "0 [/] * * *",
+                "timezone": "UTC",
+                "enabled": True,
+                "notify": ["n[/]"],
+                "last_status": "st[/]",
+                "last_error": "bad [/] tag",
+            },
+            ("a[/]", "fix list[str]", "0 [/] * * *", "n[/]", "st[/]", "bad [/] tag"),
+        ),
+    ],
+)
+def test_cli_prints_bracketed_text_literally(args, reply, expected):
+    with stub_daemon(json.dumps(reply).encode()):
+        result = CliRunner().invoke(app, ["daemon", *args])
+    assert result.exit_code == 0
+    for text in expected:
+        assert text in result.output
+
+
 def test_cli_reports_daemon_error_and_exits_1():
     err = HTTPError("http://x", 404, "Not Found", {}, io.BytesIO(b'{"error": "no such schedule"}'))
     with stub_daemon(error=err):

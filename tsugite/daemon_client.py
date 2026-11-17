@@ -170,9 +170,12 @@ class DaemonClient:
         query = {k: v for k, v in (("state", state), ("limit", limit)) if v is not None}
         return self.request("GET", "/api/jobs", query=query)["jobs"]
 
+    def get_job(self, job_id: str) -> dict:
+        return self.request("GET", _job_path(job_id))
+
     def create_job(self, user_id: str, task: str, **fields) -> dict:
         """Extra fields (repo, model, agent, acceptance_criteria, ...) pass through to POST /api/jobs."""
-        return self.request("POST", "/api/jobs", {"user_id": user_id, "task": task, **fields})
+        return self.request("POST", "/api/jobs", {"user_id": user_id, "task": task, **fields}, timeout=120)
 
     def cancel_job(self, job_id: str, reason: Optional[str] = None) -> dict:
         return self.request("POST", _job_path(job_id, "cancel"), {"reason": reason} if reason else {})
@@ -189,8 +192,8 @@ def _schedule_path(schedule_id: str, action: str = "") -> str:
     return f"/api/schedules/{quote(schedule_id, safe='')}" + (f"/{action}" if action else "")
 
 
-def _job_path(job_id: str, action: str) -> str:
-    return f"/api/jobs/{quote(job_id, safe='')}/{action}"
+def _job_path(job_id: str, action: str = "") -> str:
+    return f"/api/jobs/{quote(job_id, safe='')}" + (f"/{action}" if action else "")
 
 
 def _error_message(e: HTTPError) -> str:
