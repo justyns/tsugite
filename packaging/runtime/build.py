@@ -49,6 +49,12 @@ PLUGINS = [
     "tsugite-claude-code",
     "tsugite-codex-cli",
     "tsugite-cc-driver",
+    "tsugite-mcp",
+    "tsugite-tmux",
+    "tsugite-forge",
+    "tsugite-acp",
+    "tsugite-discord",
+    "tsugite-onlyoffice",
 ]
 
 # Pure-Python packages that PyPI ships only as sdists; check_wheel_tags rejects a compiled result.

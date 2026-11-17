@@ -42,6 +42,9 @@ function renderConfig({ stateDir, workspaceDir, port }) {
     '  enabled: true',
     `  host: ${HOST}`,
     `  port: ${port}`,
+    'plugins:',
+    '  mcp:',
+    '    enabled: true',
     '',
   ].join('\n');
 }

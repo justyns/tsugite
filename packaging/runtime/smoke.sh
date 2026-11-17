@@ -1,6 +1,6 @@
 #!/bin/sh
 # Usage: packaging/runtime/smoke.sh <runtime-dir>
-# Copies the runtime elsewhere with the original moved aside, starts the daemon with temp config and HOME, and checks /api/health and /.
+# Copies the runtime elsewhere with the original moved aside, starts the daemon with temp config and HOME, and checks that every bundled plugin imports, /api/health and /.
 set -eu
 
 src=$(cd "$1" && pwd -P)
@@ -24,6 +24,21 @@ moved=1
 cp -R "$away" "$tmp/moved-runtime"
 mkdir -p "$tmp/home" "$tmp/state" "$tmp/workspace"
 port=$("$tmp/moved-runtime/bin/python3" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+"$tmp/moved-runtime/bin/python3" -c '
+import importlib
+import importlib.metadata as md
+names = sorted(d.name for d in md.distributions() if d.name.startswith("tsugite-") and d.name != "tsugite-cli")
+expected = {
+    "tsugite-daemon", "tsugite-web", "tsugite-youtube", "tsugite-pty", "tsugite-sandbox",
+    "tsugite-claude-code", "tsugite-codex-cli", "tsugite-cc-driver",
+    "tsugite-mcp", "tsugite-tmux", "tsugite-forge", "tsugite-acp", "tsugite-discord", "tsugite-onlyoffice",
+}
+missing = sorted(expected - set(names))
+assert not missing, f"plugins not bundled: {missing}; found {names}"
+for name in names:
+    importlib.import_module(name.replace("-", "_"))
+print("plugins imported:", ", ".join(names))
+'
 cat > "$tmp/daemon.yaml" <<YAML
 state_dir: $tmp/state
 default_workspace_dir: $tmp/workspace
