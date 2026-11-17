@@ -664,3 +664,52 @@ async def test_unassigned_step_may_answer_in_prose(tmp_path, monkeypatch):
     agent_file = _write(tmp_path, TWO_STEP_AGENT)
 
     assert await runner.run_agent_async(agent_file, "test prompt") == "All done."
+
+
+RUN_IF_AGENT = """---
+name: run_if_demo
+model: ollama:qwen2.5-coder:7b
+extends: none
+tools: []
+---
+<!-- tsu:step name="first" assign="flag" -->
+FIRST_STEP
+
+<!-- tsu:step name="guarded" run_if="{expr}" -->
+GUARDED_STEP
+"""
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "expr, guarded_runs",
+    [("flag == 'go'", True), ("flag == 'stop'", False)],
+)
+async def test_step_run_if_skips_a_falsy_step(tmp_path, monkeypatch, expr, guarded_runs):
+    from tsugite.agent_runner import runner
+
+    prompts = []
+
+    async def fake_agent_run(self, task, return_full_result=False, stream=False):
+        prompts.append(task)
+        return "go"
+
+    monkeypatch.setattr("tsugite.core.agent.TsugiteAgent.run", fake_agent_run)
+
+    await runner.run_agent_async(_write(tmp_path, RUN_IF_AGENT.replace("{expr}", expr)), "test prompt")
+
+    assert any("GUARDED_STEP" in p for p in prompts) is guarded_runs
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("expr", ["flag ==", ""])
+async def test_step_run_if_invalid_expression_fails_loudly(tmp_path, monkeypatch, expr):
+    from tsugite.agent_runner import runner
+
+    async def fake_agent_run(self, task, return_full_result=False, stream=False):
+        return "go"
+
+    monkeypatch.setattr("tsugite.core.agent.TsugiteAgent.run", fake_agent_run)
+
+    with pytest.raises(ValueError, match=f"Invalid loop condition expression '{expr}'"):
+        await runner.run_agent_async(_write(tmp_path, RUN_IF_AGENT.replace("{expr}", expr)), "test prompt")

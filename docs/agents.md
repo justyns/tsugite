@@ -296,10 +296,13 @@ The variable `findings` is available in Python.
 | `retry_delay`       | float | Seconds between retries                  |
 | `continue_on_error` | bool  | Skip step on error instead of failing    |
 | `timeout`           | int   | Execution timeout in seconds             |
+| `run_if`            | str   | Jinja2 expression, skip the step when falsy |
 | `repeat_while`      | str   | Jinja2 expression, loop while truthy     |
 | `repeat_until`      | str   | Jinja2 expression, loop until truthy     |
 | `max_iterations`    | int   | Loop safety limit (default 10)           |
 | `agent`             | str   | Path to agent file; runs the step via `spawn_agent` instead of inline |
+
+A step skipped by `run_if` leaves its `assign` variable undefined, so later steps need `| default(...)` when they read it.
 
 ### Variable passing
 

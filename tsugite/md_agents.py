@@ -453,6 +453,7 @@ class StepDirective:
     retry_delay: float = 0.0
     continue_on_error: bool = False
     timeout: Optional[int] = None  # Timeout in seconds, None = no timeout
+    run_if: Optional[str] = None
     start_pos: int = 0
     end_pos: int = 0
 
@@ -526,6 +527,7 @@ def extract_step_directives(content: str, include_preamble: bool = True) -> tupl
         assign_var = _parse_directive_attribute(args, "assign", r"\w+")
         timeout = _parse_directive_attribute(args, "timeout", r"[0-9]+", int)
         spawn_agent_path = _parse_directive_attribute(args, "agent", r"[^\"'\s]+")
+        run_if = _parse_directive_attribute(args, "run_if", r".*?")
 
         # Use helpers for complex parsing
         model_kwargs = parse_model_kwargs_from_args(args, step_name)
@@ -542,6 +544,7 @@ def extract_step_directives(content: str, include_preamble: bool = True) -> tupl
                 retry_delay=retry_delay,
                 continue_on_error=continue_on_error,
                 timeout=timeout,
+                run_if=run_if,
                 repeat_while=repeat_while,
                 repeat_until=repeat_until,
                 max_iterations=max_iterations,

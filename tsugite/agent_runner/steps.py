@@ -577,6 +577,11 @@ async def run_steps(
             step_context["step_name"] = step.name
             step_context["total_steps"] = len(steps)
 
+            if step.run_if is not None and not evaluate_loop_condition(step.run_if, step_context):
+                event_bus.emit(InfoEvent(message=f"Skipping step '{step.name}': run_if '{step.run_if}' is false"))
+                step_metrics.append(StepMetrics(step_name=step.name, step_number=i, duration=0.0, status="skipped"))
+                continue
+
             # Loop control: iterate if step has repeat_while or repeat_until
             iteration = 0
             step_is_looping = bool(step.repeat_while or step.repeat_until)
