@@ -12,6 +12,7 @@
   import SessionRow from '$lib/components/rows/SessionRow.svelte';
   import AgentDot from '$lib/components/rows/AgentDot.svelte';
   import ContextMenu, { type ContextMenuItem } from '$lib/components/overlays/ContextMenu.svelte';
+  import Modal from '$lib/components/overlays/Modal.svelte';
   import { sessions } from '$lib/stores/sessions.svelte';
   import { spaces } from '$lib/stores/spaces.svelte';
   import { toasts } from '$lib/components/feedback/toast-store.svelte';
@@ -108,7 +109,7 @@
   // Right-click menu on a row, room or agent header: tab-independent actions
   // (open elsewhere, pin, copy id, lifecycle). Rename/topic stay in the
   // conversation header menu - they need its inline edit field.
-  type MenuTarget = { row: Row } | { room: Room } | { group: AgentGroup };
+  type MenuTarget = { row: Row } | { room: Room } | { group: AgentGroup } | { pinnedGroup: true };
   let menu = $state<({ x: number; y: number } & MenuTarget) | null>(null);
   function openRowMenu(event: MouseEvent, target: MenuTarget) {
     event.preventDefault();
@@ -136,10 +137,11 @@
       await sessions.load();
     } catch (err) {
       toasts.push('err', 'Could not mark complete', {
-        body: err instanceof Error ? err.message : String(err),
+        body: errText(err),
       });
     }
   }
+  const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
   async function compactRow(id: string, retainRecent: boolean) {
     try {
       const successorId = await sessions.compact(id, retainRecent);
@@ -147,10 +149,11 @@
       if (selectedId === id) onSelect(successorId);
     } catch (err) {
       toasts.push('err', retainRecent ? 'Could not compact' : 'Could not summarize', {
-        body: err instanceof Error ? err.message : String(err),
+        body: errText(err),
       });
     }
   }
+  const rowTitle = (row: Row) => row.title ?? 'Untitled session';
   const pinItem = (row: Row): ContextMenuItem =>
     row.pinned
       ? { label: 'Unpin', run: () => void sessions.unpin(row.id) }
@@ -162,8 +165,43 @@
           { label: 'Summarize into new chat', run: () => void compactRow(row.id, false) },
         ]
       : [];
+  // Targets are snapshotted when the dialog opens, not when it is confirmed.
+  let bulk = $state<{ retainRecent: boolean; targets: Row[] } | null>(null);
+  const bulkTargets = $derived(rows.filter((r) => r.pinned && canCompact(r)));
+  function askBulk(retainRecent: boolean) {
+    bulk = { retainRecent, targets: bulkTargets };
+  }
+  async function runBulk() {
+    if (!bulk) return;
+    const { retainRecent, targets } = bulk;
+    bulk = null;
+    const failed: string[] = [];
+    for (const row of targets) {
+      try {
+        const successorId = await sessions.compact(row.id, retainRecent);
+        if (selectedId === row.id) onSelect(successorId);
+      } catch (err) {
+        failed.push(`${rowTitle(row)}: ${errText(err)}`);
+      }
+    }
+    const done = targets.length - failed.length;
+    const verb = retainRecent ? 'Compacted' : 'Summarized';
+    if (failed.length === 0)
+      toasts.push('ok', `${verb} ${done} pinned ${done === 1 ? 'chat' : 'chats'}`);
+    else
+      toasts.push('err', `${verb} ${done} of ${targets.length} pinned chats`, {
+        body: failed.join('\n'),
+      });
+  }
   const menuItems = $derived.by<ContextMenuItem[]>(() => {
     if (!menu) return [];
+    if ('pinnedGroup' in menu) {
+      const none = bulkTargets.length === 0;
+      return [
+        { label: 'Compact all pinned', disabled: none, run: () => askBulk(true) },
+        { label: 'Summarize all pinned into new chats', disabled: none, run: () => askBulk(false) },
+      ];
+    }
     if ('room' in menu) {
       const { room } = menu;
       return [
@@ -412,6 +450,16 @@
     </button>
   </div>
 
+  {#snippet groupHeader(label: string)}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="sb-group"
+      oncontextmenu={label === 'pinned' ? (e) => openRowMenu(e, { pinnedGroup: true }) : undefined}
+    >
+      {label}
+    </div>
+  {/snippet}
+
   {#snippet rowItem(row: Row)}
     {@const display = sessionRowState(row, { needsYou: rowNeedsYou(row) })}
     {@const room = roomById.get(String(row.metadata?.room_id ?? ''))}
@@ -432,7 +480,7 @@
       oncontextmenu={(e) => openRowMenu(e, { row })}
     >
       <SessionRow
-        title={row.title ?? 'Untitled session'}
+        title={rowTitle(row)}
         when={formatWhen(row.last_active ?? row.created_at)}
         description={sessionTopic(row)}
         state={display.state}
@@ -531,7 +579,7 @@
     {:else}
       {#if agentGroups}
         {#if groups.pinned.length > 0}
-          <div class="sb-group">pinned</div>
+          {@render groupHeader('pinned')}
           {#each groups.pinned as row (row.id)}
             {@render rowItem(row)}
           {/each}
@@ -601,7 +649,7 @@
       {:else}
         {#each GROUP_LABELS as [key, label] (key)}
           {#if groups[key].length > 0}
-            <div class="sb-group">{label}</div>
+            {@render groupHeader(label)}
             {#each groups[key] as row (row.id)}
               {@render rowItem(row)}
             {/each}
@@ -612,6 +660,30 @@
     {/if}
   </div>
 </aside>
+
+<Modal
+  open={bulk !== null}
+  title={bulk?.retainRecent ? 'Compact pinned chats' : 'Summarize pinned chats'}
+  onclose={() => (bulk = null)}
+>
+  {#if bulk}
+    <p>
+      {bulk.retainRecent ? 'Compact' : 'Summarize into new chats'}
+      {bulk.targets.length} pinned {bulk.targets.length === 1 ? 'chat' : 'chats'}, one at a time:
+    </p>
+    <ul>
+      {#each bulk.targets as row (row.id)}
+        <li>{rowTitle(row)}</li>
+      {/each}
+    </ul>
+  {/if}
+  {#snippet footer()}
+    <Button data-autofocus onclick={() => (bulk = null)}>Cancel</Button>
+    <Button variant="pri" onclick={() => void runBulk()}>
+      {bulk?.retainRecent ? 'Compact' : 'Summarize'}
+    </Button>
+  {/snippet}
+</Modal>
 
 {#if menu}
   <ContextMenu

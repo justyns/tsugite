@@ -8,6 +8,7 @@ import { collectLeaves } from '$lib/shell/mux/layout';
 import { TESTID } from '$lib/testids';
 import { sessions } from '$lib/stores/sessions.svelte';
 import { api } from '$lib/api/client';
+import { toasts } from '$lib/components/feedback/toast-store.svelte';
 import { agent, sessionRow as row } from './__fixtures__/sessionRow';
 import type { Room } from '$lib/stores/rooms.svelte';
 import '../../styles/tokens.css';
@@ -112,6 +113,77 @@ test.each([
   await expect
     .element(page.getByRole('menuitem', { name: 'Summarize into new chat' }))
     .not.toBeInTheDocument();
+});
+
+test.each([
+  ['Compact all pinned', 'Compact', true],
+  ['Summarize all pinned into new chats', 'Summarize', false],
+])(
+  '"%s" runs each idle pinned chat in turn and reports a failure',
+  async (item, confirm, retainRecent) => {
+    let releaseFirst!: () => void;
+    const firstHeld = new Promise<void>((resolve) => (releaseFirst = resolve));
+    const post = vi.spyOn(api, 'post').mockImplementation(async (_url, body) => {
+      const id = (body as { session_id: string }).session_id;
+      if (id === 'p1') await firstHeld;
+      if (id === 'p2') throw new Error('boom');
+      return { new_conversation_id: 'next' } as never;
+    });
+    const push = vi.spyOn(toasts, 'push');
+    render(SessionsRail, {
+      ...base,
+      rows: [
+        row('p1', { title: 'alpha pin', pinned: true, pin_position: 0 }),
+        row('p2', { title: 'beta pin', pinned: true, pin_position: 1 }),
+        row('p3', { title: 'busy pin', pinned: true, pin_position: 2, busy: true }),
+        row('p4', { title: 'gamma pin', pinned: true, pin_position: 3 }),
+        row('u1', { title: 'loose chat' }),
+      ],
+    });
+
+    await page.getByText('pinned', { exact: true }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: item, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect.element(dialog).toHaveTextContent('alpha pin');
+    await expect.element(dialog).toHaveTextContent('gamma pin');
+    await expect.element(dialog).not.toHaveTextContent('busy pin');
+    await expect.element(dialog).not.toHaveTextContent('loose chat');
+    expect(post).not.toHaveBeenCalled();
+
+    await dialog.getByRole('button', { name: confirm }).click();
+
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(post).toHaveBeenCalledTimes(1);
+    releaseFirst();
+
+    await vi.waitFor(() => expect(push).toHaveBeenCalled());
+    expect(post.mock.calls.map(([, body]) => body)).toEqual(
+      ['p1', 'p2', 'p4'].map((id) => ({ session_id: id, retain_recent: retainRecent })),
+    );
+    expect(push).toHaveBeenCalledWith('err', expect.stringContaining('2 of 3'), {
+      body: 'beta pin: boom',
+    });
+  },
+);
+
+test('compacting the one open pinned chat opens its successor and reports one chat', async () => {
+  vi.spyOn(api, 'post').mockResolvedValue({ new_conversation_id: 'p1-next' } as never);
+  const push = vi.spyOn(toasts, 'push');
+  const onSelect = vi.fn();
+  render(SessionsRail, {
+    ...base,
+    selectedId: 'p1',
+    onSelect,
+    rows: [row('p1', { title: 'alpha pin', pinned: true, pin_position: 0 })],
+  });
+
+  await page.getByText('pinned', { exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Compact all pinned', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Compact' }).click();
+
+  await vi.waitFor(() => expect(onSelect).toHaveBeenCalledWith('p1-next'));
+  expect(push).toHaveBeenCalledWith('ok', 'Compacted 1 pinned chat');
 });
 
 test('finished sessions tuck into a collapsed "ended" section with a count', async () => {
