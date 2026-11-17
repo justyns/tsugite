@@ -5,7 +5,9 @@
  * once more after RETRY_MS.
  */
 import { api, type ApiError } from '$lib/api/client';
+import { parseHash } from '$lib/router.svelte';
 import { pluginsMeta } from './pluginsMeta.svelte';
+import { sessions } from './sessions.svelte';
 
 /** Milliseconds a preview is served before the next lookup refreshes it. */
 const STALE_MS = 60_000;
@@ -67,6 +69,33 @@ export interface LinkPreview {
   fields: { label: string; value: string }[];
   /** A path under the resolver plugin's own UI assets, shown as a monochrome mask. */
   icon: string | null;
+  /** Opens in this tab: the link is a route of this app. */
+  internal?: boolean;
+}
+
+/** A chip for a link to a chat of this daemon, labelled with the session title once the sessions list has it and the short id until then. */
+function chatPreview(href: string): LinkPreview | undefined {
+  let url: URL;
+  try {
+    url = new URL(href, location.href);
+  } catch {
+    return undefined;
+  }
+  if (url.origin !== location.origin || url.pathname !== location.pathname) return undefined;
+  const { view, params } = parseHash(url.hash);
+  const id = params.sessionId;
+  if (view !== 'chats' || !id) return undefined;
+  const label = sessions.rows.find((r) => r.id === id)?.title || `session ${id.slice(-6)}`;
+  return {
+    label,
+    title: label,
+    url: href,
+    status: null,
+    badges: [],
+    fields: [],
+    icon: null,
+    internal: true,
+  };
 }
 
 export class LinkPreviewStore {
@@ -78,6 +107,7 @@ export class LinkPreviewStore {
   private failed = new Set<string>();
   private inflight = new Set<string>();
   private retried = new Set<string>();
+  private chatTitles = $derived(sessions.rows.map((r) => `${r.id}\0${r.title}`).join('\n'));
 
   constructor(patterns: () => LinkResolverPattern[], clock: () => number = Date.now) {
     this.patterns = patterns;
@@ -85,14 +115,17 @@ export class LinkPreviewStore {
     this.compiled = $derived(compilePatterns(this.patterns()));
   }
 
-  /** Changes when a preview arrives, a timed-out link is due again, or the resolver
-   *  patterns change. */
+  /** Changes when a preview arrives, a timed-out link is due again, the resolver
+   *  patterns change, or the sessions list (chat chip titles) reloads. */
   get version(): number {
     void this.compiled;
+    void this.chatTitles;
     return this.settled;
   }
 
   lookup(href: string): LinkPreview | undefined {
+    const chat = chatPreview(href);
+    if (chat) return chat;
     const hit = this.loaded.get(href);
     const stale = !hit || this.clock() - hit.at > STALE_MS;
     if (stale && !this.inflight.has(href) && !this.failed.has(href)) {

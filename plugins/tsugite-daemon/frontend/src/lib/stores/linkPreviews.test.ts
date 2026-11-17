@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '$lib/api/client';
 import {
   compilePatterns,
@@ -7,8 +7,11 @@ import {
   RETRY_MS,
   type LinkPreview,
 } from './linkPreviews.svelte';
+import { sessions, type SessionRow } from './sessions.svelte';
 
 afterEach(() => {
+  vi.unstubAllGlobals();
+  sessions.rows = [];
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -110,6 +113,36 @@ describe('LinkPreviewStore.lookup', () => {
     await vi.advanceTimersByTimeAsync(RETRY_MS);
     t.lookup(PR);
     expect(get).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('chat links', () => {
+  const ORIGIN = 'https://app.example.test';
+  const ID = '20200101_000000_demo_abc123';
+
+  beforeEach(() => {
+    vi.stubGlobal('location', { href: `${ORIGIN}/`, origin: ORIGIN, pathname: '/' });
+  });
+
+  it.each([
+    ['same-origin link', `${ORIGIN}/#chats?sessionId=${ID}`, 'Example chat'],
+    ['bare fragment', `#chats?sessionId=${ID}`, 'Example chat'],
+    ['unknown session', `${ORIGIN}/#chats?sessionId=20200101_000000_demo_zzz999`, 'session zzz999'],
+  ])('shows a %s as a chip that opens in place', (_name, href, label) => {
+    sessions.rows = [{ id: ID, title: 'Example chat' } as SessionRow];
+    vi.spyOn(api, 'get');
+
+    expect(store().lookup(href)).toMatchObject({ label, url: href, internal: true });
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another origin', 'https://other.example.test/#chats?sessionId=x'],
+    ['another route', `${ORIGIN}/#agents?sessionId=x`],
+    ['no session', `${ORIGIN}/#chats`],
+    ['another path', `${ORIGIN}/api/foo#chats?sessionId=x`],
+  ])('leaves a link on %s plain', (_name, href) => {
+    expect(store().lookup(href)).toBeUndefined();
   });
 });
 

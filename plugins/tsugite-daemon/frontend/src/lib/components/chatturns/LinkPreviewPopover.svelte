@@ -138,7 +138,12 @@
           </dl>
         {/if}
       </div>
-      <a class="lp-link" href={preview.url} target="_blank" rel="noopener">Open</a>
+      <a
+        class="lp-link"
+        href={preview.url}
+        target={preview.internal ? undefined : '_blank'}
+        rel={preview.internal ? undefined : 'noopener'}>Open</a
+      >
     </div>
   {/key}
 {/if}

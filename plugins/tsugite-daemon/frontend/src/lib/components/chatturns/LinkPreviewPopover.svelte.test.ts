@@ -65,6 +65,18 @@ test('hovering a chip opens its preview', async () => {
   await expect.element(popover.getByRole('link', { name: 'Open' })).toHaveAttribute('href', url);
 });
 
+test('the Open link of an internal preview stays in this tab', async () => {
+  const url = nextUrl();
+  vi.spyOn(api, 'get').mockResolvedValue(preview(url, { internal: true }) as never);
+  render(Prose, { content: `see ${url}` });
+
+  await page.getByTestId(TESTID.chatLinkChip).hover();
+
+  const open = page.getByTestId(TESTID.chatLinkPreviewPopover).getByRole('link', { name: 'Open' });
+  await expect.element(open).toHaveAttribute('href', url);
+  await expect.element(open).not.toHaveAttribute('target');
+});
+
 test('the chip and its preview show the resolver icon', async () => {
   const url = nextUrl();
   const icon = '/api/plugins/forge/ui/icons/forgejo.svg';

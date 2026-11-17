@@ -198,4 +198,15 @@ describe('parseMarkdown link chips', () => {
     parseMarkdown('[x](javascript:alert(1))', false, (href) => (asked.push(href), preview));
     expect(asked).toEqual([]);
   });
+
+  it('renders an internal chip without opening a new tab', () => {
+    const html = parseMarkdown('[a](#chats?sessionId=x)', false, () => ({
+      ...preview,
+      internal: true,
+      status: null,
+    }));
+
+    expect(html).toContain('t-linkchip');
+    expect(html).not.toContain('target=');
+  });
 });

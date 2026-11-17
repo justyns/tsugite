@@ -27,17 +27,18 @@ const escapeHtml = (text: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-function chipHtml(href: string, { label, status, icon }: LinkPreview): string {
+function chipHtml(href: string, { label, status, icon, internal }: LinkPreview): string {
   const tone = status ? ` data-tone="${status.tone}"` : '';
   const aria = escapeHtml(status ? `${label}, ${status.text}` : label);
   // The daemon keeps only an icon path that is safe inside url('...').
   const mask = icon
     ? `<span class="ic-mask" aria-hidden="true" style="--icon: url('${escapeHtml(icon)}')"></span>`
     : '';
+  const newTab = internal ? '' : ' target="_blank" rel="noopener"';
   const glyph = status ? `<span class="st" aria-hidden="true">${GLYPHS[status.tone]}</span> ` : '';
   return (
     `<a class="t-chip t-linkchip" data-testid="${TESTID.chatLinkChip}"${tone} href="${escapeHtml(href)}"` +
-    ` target="_blank" rel="noopener" aria-label="${aria}">${mask}${glyph}${escapeHtml(label)}</a>`
+    `${newTab} aria-label="${aria}">${mask}${glyph}${escapeHtml(label)}</a>`
   );
 }
 
