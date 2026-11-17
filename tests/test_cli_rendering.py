@@ -384,3 +384,17 @@ class TestBuiltinAgentRendering:
 def temp_dir(tmp_path):
     """Provide a temporary directory for test files."""
     return tmp_path
+
+
+def test_render_executable_agent_with_shebang(temp_dir):
+    agent_file = temp_dir / "script.md"
+    agent_file.write_text(
+        "#!/usr/bin/env -S tsu run --plain\n---\nname: script\nextends: none\ntools: []\n---\nHello {{ user_prompt }}!\n"
+    )
+    agent_file.chmod(0o755)
+
+    result = CliRunner().invoke(app, ["render", str(agent_file), "world"])
+
+    assert result.exit_code == 0
+    assert "Hello world!" in result.stdout
+    assert "#!" not in result.stdout

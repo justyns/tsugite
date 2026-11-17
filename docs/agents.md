@@ -29,6 +29,8 @@ When you run `tsu run +name`, tsugite searches for the agent file in this order:
 
 You can also pass a direct path: `tsu run ./my-agent.md "task"`.
 
+An agent file can start with a `#!` line and be made executable with `chmod +x`. The line is skipped before frontmatter parsing. Flags go in the shebang after `-S`: `#!/usr/bin/env -S tsu run --plain`. See `examples/shebang_agent.md`.
+
 ## Frontmatter
 
 All fields are optional except `name`.

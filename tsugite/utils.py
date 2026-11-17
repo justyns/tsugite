@@ -64,7 +64,7 @@ def parse_yaml_frontmatter(content: str, label: str = "content") -> Tuple[Dict[s
     """Parse YAML frontmatter from markdown content.
 
     Args:
-        content: Markdown content with YAML frontmatter
+        content: Markdown content with YAML frontmatter, optionally after a `#!` line
         label: Description of content type for error messages
 
     Returns:
@@ -73,6 +73,9 @@ def parse_yaml_frontmatter(content: str, label: str = "content") -> Tuple[Dict[s
     Raises:
         ValueError: If frontmatter is missing or invalid
     """
+    if content.startswith("#!"):
+        content = content.partition("\n")[2]
+
     if not content.startswith("---"):
         raise ValueError(f"{label} must start with YAML frontmatter")
 
