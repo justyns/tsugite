@@ -69,7 +69,7 @@ Skills are discovered by scanning these roots in priority order (first match per
 
 `.agents/skills/` is the cross-client standard, so any skill authored for another agentskills.io client can be dropped in.
 
-**Override behavior:** Place a directory with the same `name` earlier in the search order to shadow a built-in. For example, `.tsugite/skills/python-math/SKILL.md` replaces the built-in `python-math`.
+**Override behavior:** Place a directory with the same `name` earlier in the search order to shadow a built-in. For example, `.tsugite/skills/tsugite-jinja-reference/SKILL.md` replaces the built-in `tsugite-jinja-reference`.
 
 ## Loading Skills
 
@@ -111,13 +111,13 @@ triggers:
 Agents can load a skill mid-execution:
 
 ```python-exec
-load_skill("python-math")
+load_skill("tsugite-jinja-reference")
 ```
 
 Calling `load_skill()` on an already-loaded skill renews its TTL (resets the unused-turn counter). To drop a skill early:
 
 ```python-exec
-unload_skill("python-math")
+unload_skill("tsugite-jinja-reference")
 ```
 
 ### TTL and Auto-Unload (daemon only)
@@ -134,7 +134,6 @@ Override TTL per skill with frontmatter `ttl: N`. Global default lives in `confi
 
 ```python-exec
 list_available_skills()
-# - python-math: Reference for performing common math operations in Python
 # - tsugite-jinja-reference: Reference for Jinja templating in Tsugite agents
 ```
 
@@ -159,7 +158,7 @@ The agent uses the `dir` attribute to execute scripts (`bash /abs/path/to/skill-
 3. **Injection:** Each skill becomes a tagged block in the cached context turn, using the tag recommended by the agentskills.io client-implementation doc:
 
    ```
-   <skill_content name="python-math">
+   <skill_content name="tsugite-jinja-reference">
    ...rendered SKILL.md...
    </skill_content>
    ```
@@ -202,31 +201,6 @@ For the full API, read `references/api.md`.
 ```
 
 The agent will only read it when the task actually requires it (progressive disclosure).
-
-### 5. Respect Turn-based Execution in Code Examples
-
-Tsugite agents execute in a **turn-based model** - each code block runs independently and you don't see results until the next turn.
-
-Good (one call per block):
-
-```python-exec
-# Step 1: Search
-file_search(pattern="class.*Base", path="src")
-```
-
-Then:
-
-```python-exec
-# Step 2: Read a result
-read_file("src/base.py")
-```
-
-Bad (chains results inside one block - won't work):
-
-```python-exec
-results = file_search(pattern="class", path="src")
-read_file(results[0])
-```
 
 ## Common Issues
 

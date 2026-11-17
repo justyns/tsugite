@@ -30,8 +30,6 @@ A skill is a directory with a `SKILL.md` (frontmatter + instructions) and option
    `tsu exec .claude/skills/<name>/scripts/foo.py --tools @fs`.
 
 When writing the code:
-- Call tools with keyword args: `read_file(path="x")`, not `read_file("x")`. Get the
-  param names from `tsu tools show <name>`.
 - `open()` is blocked; use `read_file` / `write_file`.
 - A trailing expression is printed, like `python -c`.
 

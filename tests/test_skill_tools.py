@@ -525,6 +525,16 @@ def test_builtin_skill_loads(skill_md, tmp_path, monkeypatch):
     assert meta.name not in manager._load_failures
 
 
+@pytest.mark.parametrize(
+    "stale",
+    ["file_search(", "import numpy", "until the next turn", 'not `read_file("x")`'],
+)
+def test_builtin_skills_make_no_false_claims(stale):
+    """A default install has no file_search tool or numpy, chained calls in one block work, and tools take positional args."""
+    for skill_md in get_builtin_skills_path().glob("*/SKILL.md"):
+        assert stale not in skill_md.read_text(), skill_md.parent.name
+
+
 def test_jinja_false_builtin_preserves_examples(tmp_path, monkeypatch):
     """tsugite-skill-basics documents {{ today() }} etc.; jinja:false keeps them literal."""
     skill_md = get_builtin_skills_path() / "tsugite-skill-basics" / "SKILL.md"
