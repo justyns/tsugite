@@ -1643,9 +1643,9 @@ def build_standard_mode_prompt(tools_section: str, instructions: str, has_tools:
     import os
 
     tool_rule = (
-        "3. Call functions with keyword arguments: result = tool_name(arg1=value1, arg2=value2)"
+        "2. Call functions with keyword arguments: result = tool_name(arg1=value1, arg2=value2)"
         if has_tools
-        else "3. Use standard Python to solve the task"
+        else "2. Use standard Python to solve the task"
     )
 
     cwd = os.getcwd()
@@ -1667,7 +1667,8 @@ config = read_file("config.yaml")
 print(config)
 ```
 
-When a block does several calls toward one goal, label them with `tsu_group`:
+When a block does several calls toward one goal, label them with `tsu_group`. Group per
+phase of work, not per call, and skip it for a block that does one thing:
 
 ```python-exec
 with tsu_group("read the config files"):
@@ -1695,6 +1696,8 @@ element into your next user-role message. It carries:
 - `state` child: values persisted in `state` (carry across turns)
 - `return_value` child: the value you passed to `return_value()` — ends the run
 
+A `tsugite_budget` element follows it: turn, max_turns, tokens_used; `warning` means wrap up now.
+
 **Critical — these tags are runtime output, never your input.** Never write
 `tsugite_execution_result`, `tsugite_multi_block_warning`, or `tsugite_budget`
 tags inside your own response — not even to predict, illustrate, or reason about
@@ -1713,17 +1716,12 @@ the real result next turn.
   Only JSON-serializable values.
 - For a structured (non-string) return: `return_value({{"status": "ok"}})` — ends the run
   and returns the value as-is. For a plain text answer, just stop using code blocks.
-- Group per phase of work, not per call: one `tsu_group` around several related calls,
-  and none at all for a block that does one thing.
 {tools_section}
 ## Rules
 
-1. Only use variables you defined this turn, or values from `state`.
-2. Use comments in code for reasoning if needed.
+1. Use comments in code for reasoning if needed.
 {tool_rule}
-4. If you get an error, try a different approach.
-5. To carry data across turns use `state['key'] = value`; bare names don't survive.
-6. To finish, either respond with plain text, or call `return_value(value)` for structured output.
+3. If you get an error, try a different approach.
 
 {instructions}
 
