@@ -65,7 +65,6 @@ def _acquire_controlling_tty() -> None:
     fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
 
-SIGKILL_GRACE_SECONDS = 2.0
 _READ_CHUNK_SIZE = 8192
 
 
@@ -106,7 +105,6 @@ class PtyProcess:
         self._subscribers_lock = threading.Lock()
         self._buffer_lock = threading.Lock()
         self._closed = threading.Event()
-        self._first_kill_at: Optional[float] = None
         self._reader_thread = threading.Thread(target=self._reader_loop, name=f"pty-{proc.pid}", daemon=True)
         self._reader_thread.start()
 
@@ -264,27 +262,20 @@ class PtyProcess:
             fcntl.ioctl(self._master_fd, termios.TIOCSWINSZ, winsize)
             self.cols, self.rows = cols, rows
 
-    def kill(self) -> None:
-        """Send SIGTERM the first time; SIGKILL on subsequent calls or after grace.
+    def kill(self, first_signal: int = signal.SIGTERM) -> None:
+        """Send first_signal the first time; SIGKILL on later calls.
 
         Signals the child's process group so the whole tree dies (shell + nested).
         Safe to call multiple times and after the process has already exited.
         """
         if self.exit_code is not None:
             return
-        now = time.monotonic()
         try:
             pgid = os.getpgid(self.pid)
         except OSError:
             return  # Already gone.
 
-        if self._first_kill_at is None:
-            self._first_kill_at = now
-            sig = signal.SIGTERM
-        elif now - self._first_kill_at >= SIGKILL_GRACE_SECONDS:
-            sig = signal.SIGKILL
-        else:
-            sig = signal.SIGKILL  # explicit second call = escalate immediately
+        sig = signal.SIGKILL if self.killed else first_signal
         self.killed = True
         try:
             os.killpg(pgid, sig)
@@ -404,12 +395,12 @@ class PtyManager:
     def get(self, terminal_id: str) -> Optional[PtyProcess]:
         return self._procs.get(terminal_id)
 
-    def kill(self, terminal_id: str) -> None:
+    def kill(self, terminal_id: str, first_signal: int = signal.SIGTERM) -> None:
         """Kill a tracked terminal. No-op if unknown or already gone."""
         proc = self._procs.get(terminal_id)
         if proc is None:
             return
-        proc.kill()
+        proc.kill(first_signal)
 
     def write_stdin(self, terminal_id: str, data: bytes) -> int:
         proc = self._procs.get(terminal_id)

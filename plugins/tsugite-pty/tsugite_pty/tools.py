@@ -28,6 +28,7 @@ _terminal_store = None
 _state_change_callback = None
 
 _SIGNAL_MAP = {
+    "HUP": _signal.SIGHUP,
     "TERM": _signal.SIGTERM,
     "KILL": _signal.SIGKILL,
     "INT": _signal.SIGINT,
@@ -235,18 +236,21 @@ def pty_capture(terminal_id: str, lines: int = 50, tail: bool = True) -> dict:
 
 
 @tool(require_daemon=True, category="terminal")
-def pty_kill(terminal_id: str, signal: str = "TERM") -> dict:
+def pty_kill(terminal_id: str, signal: str = "HUP") -> dict:
     """Send a signal to the PTY. Returns {state, exit_code}.
 
-    - TERM (default): SIGTERM to the PTY's process group. Transitions the
-      TerminalSession to CANCELLED once the process actually exits.
-    - KILL: SIGKILL, the escalation if TERM doesn't take.
+    - HUP (default): SIGHUP to the PTY's process group, what a closing terminal
+      sends. Interactive shells ignore TERM but exit on HUP. Transitions the
+      TerminalSession to CANCELLED once the process actually exits. Some
+      daemons reload on HUP instead of exiting; use signal="TERM" or call again.
+    - TERM: SIGTERM to the PTY's process group, same transition as HUP.
+    - KILL: SIGKILL, the escalation if HUP or TERM doesn't take.
     - INT: SIGINT (Ctrl+C), for graceful cancel of a running command without
       killing the shell itself.
 
     Args:
         terminal_id: TerminalSession id.
-        signal: One of "TERM", "KILL", "INT" (case-insensitive).
+        signal: One of "HUP", "TERM", "KILL", "INT" (case-insensitive).
 
     Returns:
         Dict with terminal_id, state, exit_code, signal.
@@ -258,10 +262,10 @@ def pty_kill(terminal_id: str, signal: str = "TERM") -> dict:
     if err:
         return err
 
-    sig_name = (signal or "TERM").upper()
+    sig_name = (signal or "HUP").upper()
     sig = _SIGNAL_MAP.get(sig_name)
     if sig is None:
-        return {"error": f"Unsupported signal '{signal}'. Use TERM, KILL, or INT."}
+        return {"error": f"Unsupported signal '{signal}'. Use HUP, TERM, KILL, or INT."}
 
     proc = _pty_manager.get(terminal_id)
     if proc is None:
@@ -278,12 +282,9 @@ def pty_kill(terminal_id: str, signal: str = "TERM") -> dict:
         # *foreground* program in the PTY catches it, not the shell parent.
         _pty_manager.write_stdin(terminal_id, b"\x03")
     else:
-        # TERM / KILL hit the process group via PtyManager.kill; double-calls
-        # auto-escalate per PtyProcess.kill's grace logic.
-        _pty_manager.kill(terminal_id)
-        if sig_name == "KILL":
-            # Force the escalation by calling again immediately.
-            _pty_manager.kill(terminal_id)
+        # HUP / TERM / KILL hit the process group via PtyManager.kill; a repeat
+        # call sends SIGKILL.
+        _pty_manager.kill(terminal_id, sig)
 
     # State may not have updated yet (kill is async - the reader thread sees
     # EIO before exit_code populates). Re-read for the snapshot we return.

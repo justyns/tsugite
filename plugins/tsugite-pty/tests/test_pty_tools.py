@@ -187,6 +187,21 @@ def test_pty_kill_term_transitions_to_cancelled(runtime):
     assert final.state == TerminalState.CANCELLED.value
 
 
+@pytest.mark.parametrize("kwargs", [{}, {"signal": "HUP"}])
+def test_pty_kill_ends_interactive_bash(runtime, kwargs):
+    """Interactive bash ignores SIGTERM and exits on SIGHUP."""
+    mgr, store = runtime
+    tid = terminal_tools.pty_create("bash")["terminal_id"]
+    assert terminal_tools.pty_send_keys(tid, "echo REA''DY")["bytes_written"] > 0
+    assert _wait_for_output(tid, "READY")
+
+    killed = terminal_tools.pty_kill(tid, **kwargs)
+    assert killed["signal"] == "HUP"
+
+    final = _wait_until_terminal_state(store, tid, timeout=5.0)
+    assert final.state == TerminalState.CANCELLED.value
+
+
 def test_pty_kill_int_does_not_cancel(runtime):
     """pty_kill(signal="INT") sends Ctrl+C via stdin and never calls kill(), so
     `killed` stays False and the on-exit hook classifies by exit code.
@@ -298,9 +313,9 @@ def test_pty_kill_unsupported_signal_returns_error(runtime):
     mgr, store = runtime
     created = terminal_tools.pty_create("sleep 30")
     try:
-        result = terminal_tools.pty_kill(created["terminal_id"], signal="HUP")
+        result = terminal_tools.pty_kill(created["terminal_id"], signal="USR1")
         assert "error" in result
-        assert "HUP" in result["error"] or "Unsupported" in result["error"]
+        assert "USR1" in result["error"] or "Unsupported" in result["error"]
     finally:
         terminal_tools.pty_kill(created["terminal_id"])
 
