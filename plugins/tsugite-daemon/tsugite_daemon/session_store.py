@@ -158,8 +158,7 @@ READ_ONLY_METADATA_KEYS = frozenset(
         "started_at",
         # Sandbox inheritance policy. Stamped only by spawn code (Session
         # construction); never writable via the agent-facing session_metadata tool,
-        # so a sandboxed agent can't tamper with its own / a child's isolation. It's
-        # in COMPACTION_PRESERVED via this set, so it also survives compaction.
+        # so a sandboxed agent can't tamper with its own / a child's isolation.
         "sandbox_override",
         # Marks a placeholder session provisioned to host a /job launched outside
         # any chat. System-stamped at creation; the jobs orchestrator closes such
@@ -192,17 +191,27 @@ METADATA_ROOM_ID = "room_id"
 # job finishes so they stop rendering as active/"starting" in the sidebar.
 METADATA_JOB_HOST = "job_host"
 
-# Metadata keys preserved across compaction in addition to READ_ONLY ones (which
-# already carry session_name, so an alias follows the successor session).
-# is_primary makes the user's chosen primary session "follow" compaction. topic/type
-# describe the conversation's subject and are carried forward like title, so a compacted
-# session keeps its subject instead of resetting to blank until the next turn re-sets it.
-# task/notes are user-authored workstream links and notes, and refs holds the forge
-# plugin's pinned and hidden repos and pull requests. All are durable by intent.
-# Anything outside this set is dropped deliberately; in particular status_text
-# is transient ("investigating", "idle") and must reset on compaction.
-COMPACTION_PRESERVED_METADATA_KEYS = READ_ONLY_METADATA_KEYS | frozenset(
-    {METADATA_PRIMARY_FLAG, "topic", "type", "task", "refs", "notes"}
+# Per-run or transient keys reset on compaction. Every other key, including ones an
+# agent invents, follows the session to its successor.
+COMPACTION_DROPPED_METADATA_KEYS = frozenset(
+    {
+        "status_text",
+        "delegation_files",
+        "tsugite_token",
+        "tsugite_url",
+        "scheduled_for",
+        "uploaded_attachments",
+        "job_id",
+        "verifier_for",
+        "completion_callback",
+        "background_task",
+        "schedule_id",
+        "uncapped",
+        "skip_hooks",
+        "kind",
+        "branched_from",
+        "from_session",
+    }
 )
 
 # What a branch copies from the session it forks. Routing keys are excluded: a branch
@@ -973,7 +982,7 @@ class SessionStore:
                 source=old_session.source,
                 user_id=old_session.user_id,
                 parent_id=old_session.parent_id,
-                metadata={k: v for k, v in old_session.metadata.items() if k in COMPACTION_PRESERVED_METADATA_KEYS},
+                metadata={k: v for k, v in old_session.metadata.items() if k not in COMPACTION_DROPPED_METADATA_KEYS},
                 title=old_session.title,
                 pinned=old_session.pinned,
                 pin_position=old_session.pin_position,

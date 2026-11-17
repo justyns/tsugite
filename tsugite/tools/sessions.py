@@ -343,6 +343,8 @@ def reorder_pinned_sessions(ids: list[str]) -> dict:
 def session_metadata(key: str, value: Optional[str] = None, session_id: Optional[str] = None) -> dict:
     """Set, update, or delete a metadata key on a session.
 
+    Keys persist across compaction except transient and run-scoped ones such as status_text.
+
     Args:
         key: Metadata key to set or delete.
         value: Value to set. Pass None to delete the key.
