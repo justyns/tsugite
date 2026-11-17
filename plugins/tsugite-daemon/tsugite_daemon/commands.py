@@ -367,7 +367,7 @@ async def cmd_compact(
 ) -> str:
     """Compact the targeted session (the open chat in the web UI, else the user's default)."""
     session = _resolve_command_session(adapter, user_id, session_id)
-    if session is None or session.message_count == 0:
+    if session is None or not adapter.session_store.has_conversation(session.id):
         return "No conversation to compact."
 
     old_id = session.id

@@ -174,6 +174,70 @@ class TestCompactCommandRouting:
         assert "no conversation" in resp.json().get("result", "").lower()
 
 
+class TestFailedTurnSession:
+    """A session whose turns all errored has message_count 0 but history to compact."""
+
+    def _seed_failed_session(self, adapter, user_id, turns=1, text="hello"):
+        from tests.history_helpers import seed_history_session
+
+        session = adapter.session_store.get_or_create_interactive(user_id)
+        seed_history_session(session.id, events=[("user_input", {"text": text})] * turns)
+        assert session.message_count == 0
+        return session.id
+
+    def _compact(self, request):
+        async def fake_summarize(messages, model=None, max_context_tokens=None, progress_callback=None):
+            return "Summary of failed turns"
+
+        with (
+            patch("tsugite_daemon.memory.summarize_session", new=fake_summarize),
+            patch("tsugite.hooks.fire_compact_hooks", new_callable=AsyncMock, return_value=[]),
+        ):
+            return request()
+
+    def _assert_successor_has_summary(self, new_id, old_id):
+        from tests.history_helpers import load_history_session
+
+        assert new_id != old_id
+        compaction = [e for e in load_history_session(new_id).load_events() if e.type == "compaction"]
+        assert [e.data["summary"] for e in compaction] == ["Summary of failed turns"]
+
+    def test_route_compacts_session_with_only_failed_turns(self, client, adapter, admin_token, history_dir):
+        session_id = self._seed_failed_session(adapter, "failed-route-user")
+
+        resp = self._compact(
+            lambda: _post_compact(
+                client, admin_token, {"user_id": "failed-route-user", "session_id": session_id, "retain_recent": False}
+            )
+        )
+
+        assert resp.status_code == 200, resp.text
+        self._assert_successor_has_summary(resp.json()["new_conversation_id"], session_id)
+
+    def test_command_compacts_session_with_only_failed_turns(self, client, adapter, admin_token, history_dir):
+        session_id = self._seed_failed_session(adapter, "failed-cmd-user", turns=3, text="word " * 200_000)
+
+        resp = self._compact(
+            lambda: client.post(
+                "/api/commands/compact",
+                content=json.dumps({"user_id": "failed-cmd-user"}),
+                headers={"Authorization": f"Bearer {admin_token}", "Content-Type": "application/json"},
+            )
+        )
+
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["result"].startswith(f"Session compacted (old: {session_id[:12]}, new: ")
+        new_id = adapter.session_store.get_session(session_id).superseded_by
+        self._assert_successor_has_summary(new_id, session_id)
+
+    def test_route_still_rejects_empty_session(self, client, adapter, admin_token, history_dir):
+        adapter.session_store.get_or_create_interactive("empty-route-user")
+
+        resp = _post_compact(client, admin_token, {"user_id": "empty-route-user"})
+
+        assert resp.status_code == 404
+
+
 class TestCompactRouteRoutesBySessionId:
     """The web UI's compact button posts to /api/chat/compact with the
     selected session_id. Without per-session routing, _compact targets the

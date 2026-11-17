@@ -1083,6 +1083,14 @@ class SessionStore:
                 session.last_active = datetime.now(timezone.utc).isoformat()
                 self._persist(session)
 
+    def has_conversation(self, session_id: str) -> bool:
+        """True once a turn completed or the history holds a user message.
+
+        message_count stays 0 for a session whose turns all errored.
+        """
+        session = self._sessions.get(session_id)
+        return bool(session) and (session.message_count > 0 or self._estimate_tokens(session_id)[1] > 0)
+
     def set_cumulative_tokens(self, session_id: str, tokens: int) -> None:
         """Set cumulative_tokens without bumping message_count or last_active.
 

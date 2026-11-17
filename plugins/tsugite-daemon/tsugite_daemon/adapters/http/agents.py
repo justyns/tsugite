@@ -617,7 +617,7 @@ class AgentsMixin:
         session_id = body.get("session_id")
         session = _session_or_default(adapter, session_id, user_id)
 
-        if session is None or session.message_count == 0:
+        if session is None or not adapter.session_store.has_conversation(session.id):
             return JSONResponse({"error": "no session to compact"}, status_code=404)
         if session.superseded_by:
             return JSONResponse({"error": "session was already compacted"}, status_code=409)
