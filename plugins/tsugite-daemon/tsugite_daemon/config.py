@@ -49,6 +49,7 @@ class RuntimeDefaults(BaseModel):
     timezone: str = ""  # IANA timezone for display (e.g. "America/Chicago")
     auto_compact: Optional[AutoCompactConfig] = None
     sandbox: Optional[SandboxSettings] = None
+    topic_nudge_after_turns: int = 3
 
 
 class DiscordBotConfig(BaseModel):
@@ -172,6 +173,7 @@ class DaemonConfig(BaseModel):
     default_max_turns: Optional[int] = None
     timezone: str = ""
     auto_compact: Optional[AutoCompactConfig] = None
+    topic_nudge_after_turns: int = 3
     scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
 
     discord_bots: List[DiscordBotConfig] = Field(default_factory=list)
@@ -195,6 +197,7 @@ class DaemonConfig(BaseModel):
             timezone=self.timezone,
             auto_compact=self.auto_compact,
             sandbox=self.sandbox,
+            topic_nudge_after_turns=self.topic_nudge_after_turns,
         )
 
 

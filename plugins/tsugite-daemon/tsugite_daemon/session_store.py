@@ -176,6 +176,8 @@ READ_ONLY_METADATA_KEYS = frozenset(
         "room_id",
         # The session that created a scheduled run's schedule. Stamped on the run session.
         METADATA_ORIGINATING_SESSION,
+        # Turns since `topic` was last written. The store maintains it.
+        "topic_age",
     }
 )
 
@@ -1089,6 +1091,8 @@ class SessionStore:
                 if tokens_used > 0:
                     session.cumulative_tokens = tokens_used
                 session.message_count += 1
+                if "topic" in session.metadata:
+                    session.metadata["topic_age"] = session.metadata.get("topic_age", 0) + 1
                 session.last_active = datetime.now(timezone.utc).isoformat()
                 self._persist(session)
 
@@ -1734,6 +1738,8 @@ class SessionStore:
                 raise ValueError(f"Session '{session_id}' not found")
             session = self._sessions[session_id]
             session.metadata.update(updates)
+            if "topic" in updates:
+                session.metadata["topic_age"] = 0
             self._persist(session)
             return session
 

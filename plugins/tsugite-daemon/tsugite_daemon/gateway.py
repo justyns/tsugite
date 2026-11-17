@@ -211,6 +211,7 @@ RUNTIME_DEFAULT_FIELDS = (
     "default_max_turns",
     "timezone",
     "auto_compact",
+    "topic_nudge_after_turns",
 )
 """DaemonConfig fields that feed RuntimeDefaults; hot-reconciled on reload."""
 

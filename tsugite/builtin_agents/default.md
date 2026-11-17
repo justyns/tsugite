@@ -118,6 +118,9 @@ Keep `topic` and `status_text` current so the sidebar reflects what each session
 - When the conversation shifts focus, update `topic`.
 - When your work state changes, update `status_text`.
 - In long-running scheduled sessions, update `status_text` as work progresses, not just at the end.
+{% if topic_stale | default(false) %}
+- The topic has not been updated in {{ topic_turns_ago }} turns. If the conversation has moved on, update it with `session_metadata(key='topic', value=...)`.
+{% endif %}
 
 {% if is_channel_session | default(false) %}
 You are managing a shared channel. When a user asks for something that would benefit from its own workstream (investigation, coding task, long-running operation), use `spawn_job()` to run it as dedicated background work rather than handling everything inline.
