@@ -46,6 +46,12 @@ def exec_cmd(
         None, "--allow-domain", help="Domain(s) allowed in sandbox (implies --sandbox)"
     ),
     no_network: bool = typer.Option(False, "--no-network", help="Sandbox with no network at all (implies --sandbox)"),
+    ro_bind: Optional[List[str]] = typer.Option(
+        None, "--ro-bind", help="Host path(s) to mount read-only in the sandbox."
+    ),
+    rw_bind: Optional[List[str]] = typer.Option(
+        None, "--rw-bind", help="Host path(s) to mount read-write in the sandbox."
+    ),
     pass_env: Optional[List[str]] = typer.Option(
         None, "--pass-env", help="Env var NAME(s) to pass into the sandbox on top of the safe defaults."
     ),
@@ -125,14 +131,16 @@ def exec_cmd(
         typer.echo(f"Tool resolution failed: {e}", err=True)
         raise typer.Exit(1)
 
-    # --no-network / --allow-domain are isolation knobs; enabling them without
-    # --sandbox would silently do nothing, so they imply the sandbox here.
-    effective_sandbox = sandbox or no_network or bool(allow_domain)
+    # --no-network / --allow-domain / --ro-bind / --rw-bind are isolation knobs; enabling
+    # them without --sandbox would silently do nothing, so they imply the sandbox here.
+    effective_sandbox = sandbox or no_network or bool(allow_domain) or bool(ro_bind) or bool(rw_bind)
     exec_opts = ExecutionOptions.from_cli(
         sandbox=effective_sandbox,
         no_sandbox=no_sandbox,
         allow_domain=allow_domain,
         no_network=no_network,
+        ro_bind=ro_bind,
+        rw_bind=rw_bind,
         pass_env=pass_env,
     )
 

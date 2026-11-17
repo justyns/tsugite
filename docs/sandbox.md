@@ -14,6 +14,7 @@ Pass `--sandbox` to `tsu run`:
 tsu run +default "task" --sandbox --allow-domain "github.com"
 tsu run +default "task" --sandbox --no-network
 tsu run +default "task" --sandbox --pass-env MY_TOOL_CONFIG   # expose a specific env var
+tsu run +default "task" --sandbox --ro-bind ~/.config/foo --rw-bind ~/scratch
 ```
 
 ## Daemon

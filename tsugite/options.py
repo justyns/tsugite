@@ -4,6 +4,20 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional
 
+import typer
+
+
+def _resolve_bind_paths(flag: str, paths: Optional[List[str]]) -> List[Path]:
+    resolved = []
+    for p in paths or []:
+        try:
+            # Path("./~") normalizes to "~" before expanduser sees it.
+            path = Path(p).expanduser() if p.startswith("~") else Path(p)
+            resolved.append(path.resolve())
+        except RuntimeError as e:
+            raise typer.BadParameter(f"{p}: {e}", param_hint=flag) from e
+    return resolved
+
 
 @dataclass
 class UIOptions:
@@ -48,6 +62,8 @@ class ExecutionOptions:
         no_sandbox: bool = False,
         allow_domain: Optional[List[str]] = None,
         no_network: bool = False,
+        ro_bind: Optional[List[str]] = None,
+        rw_bind: Optional[List[str]] = None,
         pass_env: Optional[List[str]] = None,
     ) -> "ExecutionOptions":
         return cls(
@@ -58,6 +74,8 @@ class ExecutionOptions:
             sandbox=sandbox and not no_sandbox,
             allow_domains=list(allow_domain) if allow_domain else [],
             no_network=no_network,
+            extra_ro_binds=_resolve_bind_paths("--ro-bind", ro_bind),
+            extra_rw_binds=_resolve_bind_paths("--rw-bind", rw_bind),
             pass_env=list(pass_env) if pass_env else [],
         )
 

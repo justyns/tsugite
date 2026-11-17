@@ -265,6 +265,12 @@ def run(
         help="Domain(s) allowed in sandbox, with optional port (e.g. github.com, *.example.com:8080). Default ports: 80, 443",
     ),
     no_network: bool = typer.Option(False, "--no-network", help="Sandbox with no network access at all"),
+    ro_bind: Optional[List[str]] = typer.Option(
+        None, "--ro-bind", help="Host path(s) to mount read-only in the sandbox."
+    ),
+    rw_bind: Optional[List[str]] = typer.Option(
+        None, "--rw-bind", help="Host path(s) to mount read-write in the sandbox."
+    ),
     pass_env: Optional[List[str]] = typer.Option(
         None,
         "--pass-env",
@@ -329,6 +335,8 @@ def run(
         no_sandbox=no_sandbox,
         allow_domain=allow_domain,
         no_network=no_network,
+        ro_bind=ro_bind,
+        rw_bind=rw_bind,
         pass_env=pass_env,
     )
     history_opts = HistoryOptions.from_cli(

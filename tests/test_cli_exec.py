@@ -150,3 +150,36 @@ def test_exec_sandbox_no_network_blocks_egress():
         input='import socket\nsocket.create_connection(("1.1.1.1", 53), timeout=5)\n',
     )
     assert result.exit_code == 1, result.output
+
+
+@pytest.fixture
+def captured_opts(monkeypatch):
+    captured = {}
+
+    def fake_policy(exec_opts, **_):
+        captured["opts"] = exec_opts
+        return None, None
+
+    monkeypatch.setattr("tsugite.agent_runner.helpers.build_sandbox_policy", fake_policy)
+    return captured
+
+
+def test_exec_bind_flags_reach_execution_options(tmp_path, captured_opts):
+    ro, rw = tmp_path / "ro", tmp_path / "rw"
+    result = runner.invoke(app, ["exec", "-", "--ro-bind", str(ro), "--rw-bind", str(rw)], input="1\n")
+    assert result.exit_code == 0, result.output
+    assert captured_opts["opts"].extra_ro_binds == [ro.resolve()]
+    assert captured_opts["opts"].extra_rw_binds == [rw.resolve()]
+
+
+def test_exec_bind_flag_rejects_unresolvable_home():
+    result = runner.invoke(app, ["exec", "-", "--ro-bind", "~no_such_user_xyz/cache"], input="1\n")
+    assert result.exit_code == 2, result.output
+    assert "~no_such_user_xyz/cache" in result.output
+
+
+def test_exec_bind_flag_keeps_literal_tilde_dir_after_dot_slash(tmp_path, monkeypatch, captured_opts):
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["exec", "-", "--rw-bind", "./~"], input="1\n")
+    assert result.exit_code == 0, result.output
+    assert captured_opts["opts"].extra_rw_binds == [(tmp_path / "~").resolve()]
