@@ -9,12 +9,11 @@ jinja: false
 Schedule tools let agents create recurring (cron) or one-off scheduled tasks that run on the daemon. These tools access the scheduler directly and are only available when running inside the daemon (`tsu daemon`). They won't appear in standalone `tsu run` mode.
 
 **IMPORTANT — Safety Rules:**
-- Only use `schedule_*` tools for scheduling. Use `execution_type="script"` for deterministic shell commands — NEVER create standalone cron jobs or shell scripts outside tsugite.
+- Only use `schedule_*` and `background_task` for scheduling and background work. Use `execution_type="script"` for deterministic shell commands. NEVER create standalone cron jobs or shell scripts outside tsugite.
 - If schedule tools are not available, tell the user the daemon isn't running and stop. Do not improvise alternatives.
-- **NEVER create a schedule without explicit user confirmation.** Always show the user the exact prompt, schedule, and timezone before calling `schedule_create`.
+- Show the user the exact prompt, schedule, and timezone before calling `schedule_create`, and the prompt or command before calling `background_task`. **NEVER create a schedule or start a background task without explicit user confirmation.**
 - **NEVER schedule destructive or dangerous actions** (deleting files, dropping databases, force-pushing, modifying infrastructure, sending messages to external services, etc.). If the user asks for something potentially destructive, warn them and refuse unless they explicitly acknowledge the risk.
 - Scheduled tasks run unattended — the user will NOT be present to intervene. Every scheduled prompt must be safe to execute autonomously.
-- The `agent` parameter is optional — it defaults to the current agent. Only set it if the user asks to schedule a different agent.
 
 ## Available Tools
 
@@ -25,6 +24,12 @@ Schedule tools let agents create recurring (cron) or one-off scheduled tasks tha
 | `schedule_remove(id)` | Delete a schedule |
 | `schedule_enable(id)` | Re-enable a disabled schedule |
 | `schedule_disable(id)` | Disable without deleting |
+| `schedule_update(id, ...)` | Change fields of an existing schedule |
+| `schedule_run(id)` | Run a schedule now |
+| `schedule_status(id)` | Show a schedule's run history |
+| `schedule_cleanup()` | Remove orphaned one-off schedules |
+| `background_task(...)` | Start a one-off background task |
+| `list_running_tasks()` | List running background tasks |
 
 ## Execution Types
 
@@ -142,7 +147,7 @@ schedule_create(
 **Parameters:**
 - `id` — Unique name for the schedule (lowercase, hyphens)
 - `prompt` — A clear, direct instruction for the agent (see "Crafting the Prompt" above). Do NOT copy the user's words verbatim.
-- `agent` — *(optional)* Defaults to the current agent. Only set if scheduling a different agent.
+- `agent_file` - *(optional)* Agent name such as `+reporter`, or an agent `.md` path
 - `cron` — Standard 5-field cron expression (mutually exclusive with `run_at`)
 - `run_at` — ISO 8601 datetime for one-off tasks (mutually exclusive with `cron`)
 - `timezone` — IANA timezone name (default: `UTC`)

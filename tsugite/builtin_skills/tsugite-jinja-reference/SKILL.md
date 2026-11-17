@@ -47,10 +47,14 @@ Injected via `AgentRenderer.env.globals`:
   ```jinja2
   Generated at {{ now() }}
   ```
-- `today()` → Date string (`YYYY-MM-DD`)
+- `today()`, `yesterday()`, `tomorrow()`: Date strings (`YYYY-MM-DD`)
   ```jinja2
   Today's date: {{ today() }}
   ```
+- `days_ago(n)`, `weeks_ago(n)`: tz-aware datetimes (`weeks_ago` returns Monday of that ISO week)
+- `date_format(dt, fmt)`: strftime on a datetime or ISO string
+- `humanize_relative(dt, ref)`, `humanize_mtime(epoch)`: "N units ago" phrases
+- `datetime`, `timedelta`: the Python classes
 
 ### String Helpers
 - `slugify(text)` → Lowercase ASCII slug (replaces special chars with dashes)
@@ -75,6 +79,9 @@ Injected via `AgentRenderer.env.globals`:
   ```jinja2
   Instructions: {{ read_text(".instructions.md", "No instructions found") }}
   ```
+
+- `cwd()`: Current working directory
+- `tmux_sessions()`: List of tmux sessions
 
 ### Environment Access
 - `env` → Dictionary of environment variables (`os.environ`). Also callable as `env(key, default)`.
@@ -177,7 +184,7 @@ Random tool: {{ tools|random }}
 
 ## Safety Notes
 
-- Because of `StrictUndefined`, initialize optional values in `prefetch` or add defaults (e.g., `{{ metadata or "" }}`).
+- Because of `StrictUndefined`, initialize optional values in `prefetch` or add defaults.
 - Keep heavy file reads outside templates; prefer prefetch or tool directives to populate large blobs.
 - When referencing attachments, remember they are added separately to the prompt—use instructions to mention their usage rather than embedding full content.
 
@@ -194,7 +201,6 @@ Random tool: {{ tools|random }}
 ```jinja2
 {# Option 1: Default value #}
 {{ optional_config | default("default value") }}
-{{ optional_config or "default value" }}
 
 {# Option 2: Guard with if #}
 {% if optional_config is defined %}
@@ -280,57 +286,7 @@ Use {{ "{{" }} and {{ "}}" }} for Jinja syntax
 
 ## Debugging Steps
 
-### 1. Preview Rendered Template
-
-```bash
-# See exactly what the LLM receives
-tsugite render +agent "task description" --debug
-```
-
-This shows:
-- Full rendered agent content
-- Available context variables
-- Expanded tools list
-- System prompt structure
-
-### 2. Check Variable Availability
-
-Add temporary diagnostic blocks:
-```jinja2
-<!-- Debug: Check what variables are available -->
-{% if tasks is defined %}
-Tasks: {{ tasks | length }} items
-{% else %}
-Tasks not defined
-{% endif %}
-
-{% if user_prompt %}
-Prompt: "{{ user_prompt }}"
-{% else %}
-No user prompt
-{% endif %}
-
-<!-- Debug: Dump task structure -->
-{% for task in tasks %}
-Task {{ loop.index }}:
-  title: {{ task.title }}
-  status: {{ task.status }}
-  optional: {{ task.optional }}
-{% endfor %}
-```
-
-### 3. Guard Optional Variables
-
-Always guard variables that may not exist:
-```jinja2
-{% if var is defined and var %}
-  Use {{ var }}
-{% endif %}
-
-{{ var | default("fallback") }}
-```
-
-### 4. Validate Step Dependencies
+### 1. Validate Step Dependencies
 
 For multi-step agents, ensure variables assigned:
 ```markdown
@@ -345,83 +301,13 @@ ERROR: step1 did not assign result1!
 {% endif %}
 ```
 
-### 5. Test Incrementally
+### 2. Test Incrementally
 
 Build templates incrementally:
 1. Start with static content
 2. Add one variable at a time
 3. Test with `render` command after each addition
 4. Add conditionals and loops last
-
-### 6. Check Tool Directive Execution
-
-Verify tool directives ran:
-```markdown
-<!-- tsu:tool name="read_file" args={"path": "config.json"} assign="config" -->
-
-{% if config is defined %}
-Config loaded successfully
-{% else %}
-Tool directive may have failed - check logs
-{% endif %}
-```
-
-## Advanced Patterns
-
-### Dynamic Tool Lists
-
-```jinja2
-{% set fs_tools = tools | select("match", ".*file.*") | list %}
-You have access to these file tools:
-{% for tool in fs_tools %}
-- {{ tool }}
-{% endfor %}
-```
-
-### Conditional Instructions
-
-```jinja2
-{% if "code_execution" in tools %}
-You can execute Python code to solve this task.
-{% endif %}
-
-{% if "spawn_agent" in tools and not is_subagent %}
-You can spawn subagents to parallelize work.
-{% endif %}
-```
-
-### Custom Task Filtering
-
-```jinja2
-{% set urgent_tasks = [] %}
-{% for task in tasks %}
-  {% if "urgent" in task.title | lower or "asap" in task.title | lower %}
-    {% set _ = urgent_tasks.append(task) %}
-  {% endif %}
-{% endfor %}
-
-{% if urgent_tasks %}
-🚨 URGENT TASKS (prioritize these):
-{% for task in urgent_tasks %}
-- {{ task.title }}
-{% endfor %}
-{% endif %}
-```
-
-### Template Macros
-
-```jinja2
-{% macro render_task(task) %}
-**{{ task.title }}**
-Status: {{ task.status }}
-{% if task.optional %}(optional){% endif %}
-{% endmacro %}
-
-Current tasks:
-{% for task in tasks %}
-{{ render_task(task) }}
-{% endfor %}
-```
 
 ## Quick Reference Card
 

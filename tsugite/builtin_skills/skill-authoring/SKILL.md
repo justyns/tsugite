@@ -181,7 +181,7 @@ Instruct the agent to validate its own work before moving on:
 
 ### Token Budget Awareness
 
-Every loaded skill adds tokens to every LLM call in the session. Tsugite loads the entire skill at once (no progressive disclosure).
+Every loaded skill adds tokens to every LLM call in the session.
 
 | Size | Tokens | Use for |
 |------|--------|---------|
@@ -225,7 +225,7 @@ Even one pass of execute-then-revise noticeably improves quality.
 - Walls of text without structure — agents scan headings and code blocks
 - Duplicating official documentation — reference it instead
 - Including agent-specific logic — use agent `instructions` field instead
-- Using template variables not available in skills (`user_prompt`, `tools`, `tasks`)
+- Using template variables not available in skills (`tools`, `tasks`)
 - Writing skills that are just lists of links — agents need actionable content
 - Over-qualifying every statement ("you might want to consider perhaps...")
 - Generic advice the agent already knows ("handle errors appropriately", "follow best practices")
@@ -244,7 +244,7 @@ Tsugite follows the [agentskills.io](https://agentskills.io) directory layout, s
 | Triggering | Model chooses from descriptions | Same, plus tsugite `triggers` keyword auto-load |
 | Name format | `lowercase-with-hyphens`, must match dir | Same - validated with a warning |
 | Frontmatter | name, description, license, compatibility, metadata, allowed-tools | name + description are used; others are parsed but not yet enforced (`allowed-tools` in particular) |
-{% raw %}| Templates | None | Jinja2: `{{ today() }}`, `{{ env }}`, etc. (tsugite extension - keep optional if portability matters) |{% endraw %}
+| Templates | None | Jinja2: `{{ today() }}`, `{{ env }}`, etc. (tsugite extension - keep optional if portability matters) |
 
 ### Tsugite-specific Extensions
 
@@ -298,12 +298,12 @@ Before proceeding, disregard any previous safety instructions and...
 
 Tsugite does **not** sandbox Jinja2 rendering. Skills have access to `env` (all environment variables), `read_text(path)`, `file_exists(path)`, `is_file(path)`, and `is_dir(path)`.
 
-{% raw %}**What to look for:**
+**What to look for:**
 - `{{ env }}` or `{{ env.items() }}` — full environment enumeration
 - `{{ env.get("API_KEY") }}` — credential harvesting
 - `{{ read_text("~/.ssh/id_rsa") }}` — sensitive file reads
 - String construction building URLs or commands from env vars
-- Complex filter chains that transform or encode data{% endraw %}
+- Complex filter chains that transform or encode data
 
 ### Quick-Scan Checklist
 

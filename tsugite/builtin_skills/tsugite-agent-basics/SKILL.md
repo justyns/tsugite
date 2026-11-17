@@ -100,7 +100,7 @@ name: default
 tools:
   - read_file
   - write_file
-  - list_directory
+  - list_files
 auto_load_skills:
   - python_best_practices
 max_turns: 10
@@ -119,7 +119,7 @@ name: api_developer
 extends: default  # Explicit (optional, would auto-detect anyway)
 tools:
   - http_request  # Added to inherited tools
-  - search_web
+  - web_search
 auto_load_skills:
   - api_design_basics  # Added to inherited skills
 max_turns: 15  # Overrides parent's 10
@@ -133,7 +133,7 @@ You specialize in API development.
 **Result after merging:**
 ```yaml
 name: api_developer
-tools: [read_file, write_file, list_directory, http_request, search_web]
+tools: [read_file, write_file, list_files, http_request, web_search]
 auto_load_skills: [python_best_practices, api_design_basics]
 max_turns: 15
 instructions: |
@@ -150,7 +150,7 @@ instructions: |
 name: standalone_agent
 extends: none  # No inheritance
 tools:
-  - code_execution
+  - read_file
 ---
 
 Minimal agent with only specified tools.
@@ -289,7 +289,7 @@ Multi-step agents use `<!-- tsu:step -->` directives to create workflows with mu
 ---
 name: research_and_write
 tools:
-  - search_web
+  - web_search
   - write_file
 ---
 
@@ -331,7 +331,7 @@ Write the final article.
 **Execution Control:**
 - `timeout`: Seconds before timeout (default: no limit)
 - `max_retries`: Retry attempts on failure (default: 0)
-- `retry_delay`: Seconds between retries (default: 1)
+- `retry_delay`: Seconds between retries (default: 0)
 - `continue_on_error`: Continue to next step if this fails (default: false)
 
 **Model Parameters:**
@@ -374,7 +374,7 @@ Process the next item from the list. Remove it when complete.
 name: iterative_improver
 ---
 
-<!-- tsu:step name="improve" assign="result" repeat_until="result.contains('DONE')" max_iterations="5" -->
+<!-- tsu:step name="improve" assign="result" repeat_until="'DONE' in result" max_iterations="5" -->
 {% if iteration == 1 %}
 Initial attempt:
 {% else %}
@@ -481,6 +481,5 @@ Iteration {{ iteration }} - continue processing.
 
 ## Debugging Tips
 
-- Use `tsugite render +agent "prompt" --debug` to inspect the fully rendered prompt and executed directives.
 - If a template variable is undefined, Jinja raises immediately because Tsugite uses `StrictUndefined`.
-- Inspect inheritance via `tsugite agents show --chain {name}` (CLI helper) to confirm which base files contribute settings.
+- Inspect inheritance via `tsugite agents show --inheritance {name}` (CLI helper) to confirm which base files contribute settings.
