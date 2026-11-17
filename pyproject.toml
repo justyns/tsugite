@@ -73,9 +73,13 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["tsugite"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"docs" = "tsugite/docs"
+
 [tool.hatch.build.targets.sdist]
 include = [
   "/tsugite",
+  "/docs",
   "/README.md",
   "/LICENSE",
   "/CONTRIBUTING.md",
@@ -122,10 +126,11 @@ line-length = 120
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "plugins"]
-addopts = "-n auto --dist loadfile --cov=tsugite --cov-report=term-missing --cov-report=html --cov-report=xml"
+addopts = "-m 'not slow' -n auto --dist loadfile --cov=tsugite --cov-report=term-missing --cov-report=html --cov-report=xml"
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["ignore::RuntimeWarning"]
+markers = ["slow: runs package builds; selected with -m slow"]
 norecursedirs = [
   '.*',
   'build',

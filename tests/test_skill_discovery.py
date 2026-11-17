@@ -1,6 +1,10 @@
 """Tests for skill discovery system."""
 
 import logging
+import os
+import subprocess
+import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -685,3 +689,29 @@ class TestScanSkillsWithIssues:
         result = scan_skills()
         assert isinstance(result, list)
         assert all(isinstance(s, SkillMeta) for s in result)
+
+
+class TestTsugiteInternalsSkill:
+    def test_builtin_skill_is_discovered(self):
+        skills = {s.name: s for s in scan_skills()}
+        expected = get_builtin_skills_path() / "tsugite-internals" / "SKILL.md"
+        assert skills["tsugite-internals"].skill_md_path == expected
+
+    @pytest.mark.slow
+    def test_release_artifacts_include_docs_and_skill(self, tmp_path):
+        repo = Path(__file__).resolve().parent.parent
+        env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+        sdist_dir, wheel_dir = tmp_path / "sdist", tmp_path / "wheel"
+        subprocess.run(["uv", "build", "--sdist", "--out-dir", str(sdist_dir)], cwd=repo, env=env, check=True)
+        sdist = next(sdist_dir.glob("*.tar.gz"))
+        subprocess.run(["uv", "build", "--wheel", "--out-dir", str(wheel_dir), str(sdist)], env=env, check=True)
+        wheel = next(wheel_dir.glob("*.whl"))
+
+        with tarfile.open(sdist) as tar:
+            sdist_names = tar.getnames()
+        assert any(n.endswith("/docs/agents.md") for n in sdist_names)
+
+        with zipfile.ZipFile(wheel) as zf:
+            wheel_names = zf.namelist()
+        assert "tsugite/docs/agents.md" in wheel_names
+        assert "tsugite/builtin_skills/tsugite-internals/SKILL.md" in wheel_names
