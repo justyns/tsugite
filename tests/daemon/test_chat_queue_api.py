@@ -161,6 +161,19 @@ class TestSendingToABusySession:
 
 @pytest.mark.asyncio
 class TestTheTurnEnding:
+    async def test_a_queued_desktop_message_keeps_its_source(self, adapter, client):
+        sid = _busy_session(adapter)
+        await client.post(
+            "/api/chat",
+            json={"message": "from desktop", "session_id": sid, "user_id": "u1"},
+            headers={"X-Tsugite-Client": "desktop/1.0.0"},
+        )
+
+        adapter.session_store.end_turn(sid)
+
+        assert await _wait_until(lambda: adapter.handle_message.await_count == 1)
+        assert adapter.handle_message.await_args.kwargs["channel_context"].source == "desktop"
+
     async def test_the_queued_message_runs_without_the_queuing_client(self, adapter, client):
         """No HTTP chat task exists for a turn begun elsewhere, and the POST that
         queued the message has already returned."""

@@ -3,6 +3,7 @@
 import asyncio
 import contextvars
 import logging
+import os
 import re
 import shutil
 from abc import ABC, abstractmethod
@@ -730,6 +731,7 @@ class BaseAdapter(ABC):
         ctx["running_tasks"] = meta.get("running_tasks", [])
         ctx["tsugite_url"] = meta.get("tsugite_url", "")
         ctx["tsugite_token"] = meta.get("tsugite_token", "")
+        ctx["tsugite_host"] = os.environ.get("TSUGITE_HOST", "")
 
         # Session context
         ctx["is_session"] = channel_context.source == "session"
@@ -798,6 +800,8 @@ class BaseAdapter(ABC):
         session_topic_xml = ""
         session_alias_xml = ""
         session_meta_xml = ""
+        host = os.environ.get("TSUGITE_HOST")
+        host_xml = f"\n  <host>{host}</host>" if host else ""
         session: Optional[Session] = None
 
         meta = channel_context.metadata or {}
@@ -860,7 +864,7 @@ class BaseAdapter(ABC):
         return f"""<message_context>
   <datetime>{timestamp}</datetime>{session_started_xml}{last_active_xml}{scheduler_timing_xml}
   <working_directory>{cwd_for_render}</working_directory>
-  <source>{channel_context.source}</source>
+  <source>{channel_context.source}</source>{host_xml}
   <user_id>{channel_context.user_id}</user_id>
   <context_tokens_used>{tokens_used}</context_tokens_used>
   <context_limit>{context_limit_for_render}</context_limit>{session_topic_xml}{session_alias_xml}{session_meta_xml}{jobs_xml}{deliveries_xml}

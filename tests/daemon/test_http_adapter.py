@@ -905,6 +905,21 @@ class TestChatContextMetadata:
         assert cc.metadata.get("context_metadata") is None
 
 
+class TestChatClientSource:
+    """X-Tsugite-Client picks the ChannelContext source."""
+
+    @pytest.mark.parametrize(
+        "header,source",
+        [("desktop/1.2.3", "desktop"), ("browser/1", "http"), (None, "http")],
+    )
+    def test_client_header_sets_source(self, client, test_token, header, source):
+        handle = AsyncMock(return_value="ok")
+        headers = {"Authorization": f"Bearer {test_token}", **({"X-Tsugite-Client": header} if header else {})}
+        with patch.object(HTTPAgentAdapter, "handle_message", new=handle):
+            list(client.post("/api/chat", json={"message": "hi"}, headers=headers).iter_lines())
+        assert handle.call_args.kwargs["channel_context"].source == source
+
+
 class TestUnloadSkillEndpoint:
     """POST /api/chat/unload-skill suppresses a skill for the session."""
 

@@ -895,6 +895,7 @@ class AgentsMixin:
         uploaded_files: list,
         context_metadata,
         channel_extra: dict,
+        source: str,
     ) -> JSONResponse:
         """Park a send that must wait for the queue to drain - the target session
         is busy, or idle with an earlier entry already parked - holding the raw
@@ -902,6 +903,7 @@ class AgentsMixin:
         entry = SessionStore.queue_entry(
             message,
             user_id=user_id,
+            source=source,
             reasoning_effort=reasoning_effort,
             uploaded_files=uploaded_files,
             context_metadata=context_metadata,
@@ -1084,6 +1086,7 @@ class AgentsMixin:
         context_metadata = body.get("context_metadata")
         quoted_from = body.get("quoted_from")
         channel_extra = {"quoted_from": quoted_from} if quoted_from else {}
+        client_source = "desktop" if request.headers.get("x-tsugite-client", "").startswith("desktop/") else "http"
 
         from tsugite_daemon.session_store import SessionSource, room_transcript_error
 
@@ -1126,7 +1129,14 @@ class AgentsMixin:
 
         if self.session_busy(target_session) or target_session.queued_messages:
             return self._queue_chat(
-                target_session, message, raw_user_id, reasoning_effort, uploaded_files, context_metadata, channel_extra
+                target_session,
+                message,
+                raw_user_id,
+                reasoning_effort,
+                uploaded_files,
+                context_metadata,
+                channel_extra,
+                client_source,
             )
 
         message, metadata = _build_send_metadata(
@@ -1149,7 +1159,7 @@ class AgentsMixin:
             message=message,
             metadata=metadata,
             progress=progress,
-            source="http",
+            source=client_source,
             reply_to=f"http:{raw_user_id}",
         )
         chat_state.task.add_done_callback(lambda _task: progress.signal_done())

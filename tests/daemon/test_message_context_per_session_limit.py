@@ -64,3 +64,13 @@ def test_message_context_falls_back_to_agent_default_when_session_has_no_limit(s
     assert "None" not in ctx.split("<context_limit>")[1].split("</context_limit>")[0], (
         "fallback must not render the literal string 'None'"
     )
+
+
+def test_tsugite_host_reaches_message_and_template_context(store, adapter, monkeypatch):
+    monkeypatch.setenv("TSUGITE_HOST", "desktop")
+    channel = ChannelContext(source="desktop", channel_id=None, user_id="u1", reply_to="http:u1")
+
+    rendered = adapter._build_message_context("hello", channel, user_id="u1")
+
+    assert "<source>desktop</source>\n  <host>desktop</host>" in rendered
+    assert adapter._build_agent_context(channel)["tsugite_host"] == "desktop"

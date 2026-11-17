@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, safeStorage, screen, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, safeStorage, screen, session, shell } = require('electron');
 const path = require('node:path');
 const { desktopDirs, ensureConfig } = require('./config');
 const { Daemon, killStale, waitForHealth } = require('./daemon');
@@ -218,6 +218,11 @@ if (!app.requestSingleInstanceLock()) {
       supervisor,
       exit: () => app.exit(0),
       onFailed: (err) => showError(`The daemon did not stop: ${err.message}. Quit again to retry.`),
+    });
+    session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['*://*/*'] }, (details, callback) => {
+      const { origin } = supervisor.target;
+      if (origin && originOf(details.url) === origin) details.requestHeaders['X-Tsugite-Client'] = `desktop/${app.getVersion()}`;
+      callback({ requestHeaders: details.requestHeaders });
     });
     buildMenu();
     createWindow();

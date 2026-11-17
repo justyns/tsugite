@@ -21,9 +21,8 @@ function fallbackPath(current, home = os.homedir(), platform = process.platform)
 
 async function daemonEnv({ env = process.env, log = () => {}, ...opts } = {}) {
   const found = await loginShellPath(opts);
-  if (found.path) return { ...env, PATH: found.path };
-  log(`Could not read the login shell PATH (${found.error}), using fallback directories`);
-  return { ...env, PATH: fallbackPath(env.PATH, opts.home, opts.platform) };
+  if (!found.path) log(`Could not read the login shell PATH (${found.error}), using fallback directories`);
+  return { ...env, PATH: found.path || fallbackPath(env.PATH, opts.home, opts.platform), TSUGITE_HOST: 'desktop' };
 }
 
 module.exports = { daemonEnv, fallbackPath, loginShellPath };

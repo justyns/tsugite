@@ -16,6 +16,7 @@ test('uses the PATH the login shell prints, ignoring startup noise', async () =>
   const env = await daemonEnv({ env: { PATH: '/usr/bin:/bin', KEEP: '1' }, shell });
   assert.equal(env.PATH, '/home/u/.local/bin:/usr/bin');
   assert.equal(env.KEEP, '1');
+  assert.equal(env.TSUGITE_HOST, 'desktop');
 });
 
 test('falls back to common install directories when the shell fails', async () => {
@@ -30,6 +31,7 @@ test('falls back to common install directories when the shell fails', async () =
   });
   assert.equal(env.PATH, '/h/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin');
   assert.equal(logged.length, 1);
+  assert.equal(env.TSUGITE_HOST, 'desktop');
 });
 
 test('falls back when the shell hangs past the timeout', async () => {
