@@ -185,6 +185,7 @@ export class TerminalsStore {
     const state = data.state as TerminalState | undefined;
     if (!id || !state) return;
     this.setState(id, state);
+    if (!this.list.some((t) => t.id === id)) void this.load();
   }
 
   private setState(id: string, state: TerminalState): void {

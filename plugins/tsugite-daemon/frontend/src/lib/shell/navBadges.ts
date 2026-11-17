@@ -33,6 +33,12 @@ export function chatsNavBadge(count: number): NavBadge[] {
   return count > 0 ? [needsYouBadge(count, 'chat')] : [];
 }
 
+export function terminalsNavBadge(live: number): NavBadge[] {
+  return live > 0
+    ? [{ count: live, variant: 'info', label: `${live} terminal${live === 1 ? '' : 's'} running` }]
+    : [];
+}
+
 export function needsYouTotal(chats: SessionRow[], jobs: JobLike[]): number {
   const ids = new Set(chats.map((r) => r.id));
   const elsewhere = jobs.filter(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatsNavBadge, jobsNavBadges, needsYouTotal } from './navBadges';
+import { chatsNavBadge, jobsNavBadges, needsYouTotal, terminalsNavBadge } from './navBadges';
 import { sessionRow as row } from '../../views/chats/__fixtures__/sessionRow';
 
 describe('jobsNavBadges', () => {
@@ -33,6 +33,16 @@ describe('chatsNavBadge', () => {
 
   it('names several waiting chats in the plural', () => {
     expect(chatsNavBadge(4)).toEqual([{ count: 4, variant: 'action', label: '4 chats need you' }]);
+  });
+});
+
+describe('terminalsNavBadge', () => {
+  it.each([
+    [0, []],
+    [1, [{ count: 1, variant: 'info', label: '1 terminal running' }]],
+    [3, [{ count: 3, variant: 'info', label: '3 terminals running' }]],
+  ])('reads %i live terminals as ambient', (live, expected) => {
+    expect(terminalsNavBadge(live)).toEqual(expected);
   });
 });
 

@@ -46,7 +46,12 @@
   import type { SurfaceRef } from '$lib/shell/mux/layout';
   import { followSpaceNav } from '$lib/shell/spaceNav.svelte';
   import { resolveShellShortcut } from '$lib/shell/keymap';
-  import { chatsNavBadge, jobsNavBadges, needsYouTotal } from '$lib/shell/navBadges';
+  import {
+    chatsNavBadge,
+    jobsNavBadges,
+    needsYouTotal,
+    terminalsNavBadge,
+  } from '$lib/shell/navBadges';
   import { pageTitle } from '$lib/shell/pageTitle';
   import {
     buildPaletteItems,
@@ -285,11 +290,17 @@
     if (auth.gated) return;
     if (!sessions.loaded) void sessions.load();
   });
+  // Feeds the Terminals nav badge before the Terminals view mounts.
+  $effect(() => {
+    if (auth.gated) return;
+    void terminals.load();
+  });
 
   const needsYouChats = $derived(chatsNeedingAnswer(sessions.rows));
   const navBadges = $derived({
     jobs: jobsNavBadges(jobs.counts),
     chats: chatsNavBadge(needsYouChats.length),
+    terminals: terminalsNavBadge(terminals.list.filter((t) => terminals.isLive(t.id)).length),
   });
   $effect(() => {
     document.title = pageTitle(needsYouTotal(needsYouChats, jobs.jobs));

@@ -58,6 +58,16 @@ describe('TerminalsStore.applyTerminalState', () => {
     expect(store.isLive('t2')).toBe(false);
   });
 
+  test('loads the list when a broadcast names a terminal the store has not seen', () => {
+    const store = new TerminalsStore();
+    const load = vi.spyOn(store, 'load').mockResolvedValue();
+    store.applyTerminalState({ terminal_id: 't1', state: 'running' });
+    expect(load).toHaveBeenCalledOnce();
+    store.list = [term('t1')];
+    store.applyTerminalState({ terminal_id: 't1', state: 'succeeded' });
+    expect(load).toHaveBeenCalledOnce();
+  });
+
   test('ignores a malformed state event', () => {
     const store = new TerminalsStore();
     store.applyTerminalState({ terminal_id: 't1' });
