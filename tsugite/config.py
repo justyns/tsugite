@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Annotated, Any, Callable, Dict, List, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator
 
 # XDG Base Directory utilities
 
@@ -151,6 +151,17 @@ class EgressFilterConfig(BaseModel):
 
 ModelAlias = Union[str, Annotated[List[str], Field(min_length=1)]]
 
+NON_INTERACTIVE_ENV = {
+    "PAGER": "cat",
+    "MANPAGER": "cat",
+    "GIT_PAGER": "cat",
+    "LESS": "-R",
+    "PIP_PROGRESS_BAR": "off",
+    "TQDM_DISABLE": "1",
+    "NO_COLOR": "1",
+    "GIT_TERMINAL_PROMPT": "0",
+}
+
 
 class Config(BaseModel):
     """Tsugite configuration."""
@@ -179,6 +190,19 @@ class Config(BaseModel):
     executor: Optional[ExecutorConfig] = None
     user_agent: Optional[str] = None
     egress_filter: Optional[EgressFilterConfig] = None
+    non_interactive_env: Optional[Dict[str, str]] = None
+
+    @field_validator("non_interactive_env")
+    @classmethod
+    def _valid_environ_entries(cls, value):
+        for key, val in (value or {}).items():
+            if not key or "=" in key or "\0" in key or "\0" in val:
+                raise ValueError(f"invalid environment variable entry: {key!r}")
+        return value
+
+    def resolved_non_interactive_env(self) -> Dict[str, str]:
+        """`non_interactive_env` when set (`{}` disables the defaults), else `NON_INTERACTIVE_ENV`."""
+        return NON_INTERACTIVE_ENV if self.non_interactive_env is None else self.non_interactive_env
 
 
 def get_config_path() -> Path:
@@ -209,10 +233,20 @@ def load_config(path: Optional[Path] = None) -> Config:
             data["history_dir"] = Path(data["history_dir"])
 
         # Use Pydantic's model_validate for validation and construction
+        try:
+            return Config.model_validate(data)
+        except ValidationError as e:
+            if not any(err["loc"][:1] == ("non_interactive_env",) for err in e.errors()):
+                raise
+            print(f"Warning: Ignoring invalid non_interactive_env in {path}: {e}")
+            del data["non_interactive_env"]
         return Config.model_validate(data)
 
     except json.JSONDecodeError as e:
         print(f"Warning: Failed to parse config at {path}: {e}")
+        return Config()
+    except ValidationError as e:
+        print(f"Warning: Failed to load config from {path}: {e}")
         return Config()
     except Exception as e:
         print(f"Warning: Failed to load config from {path}: {e}")

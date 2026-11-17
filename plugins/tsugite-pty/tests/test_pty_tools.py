@@ -8,6 +8,7 @@ in one pass.
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 
@@ -381,3 +382,26 @@ def test_pty_create_rejects_a_nonsense_size_without_spawning(runtime):
     result = terminal_tools.pty_create(cmd="sleep 30", cols=0, rows=24)
     assert "error" in result and "cols" in result["error"]
     assert store.list_all() == []
+
+
+@pytest.mark.parametrize(
+    "env, config, expected",
+    [
+        (None, None, "cat 0"),
+        ({"PAGER": "mine"}, None, "mine 0"),
+        (None, {"non_interactive_env": {}}, "less ambient"),
+        (None, {"non_interactive_env": {"PAGER": "more"}}, "more ambient"),
+    ],
+)
+def test_pty_create_non_interactive_env(runtime, monkeypatch, tmp_path, env, config, expected):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("PAGER", "less")
+    monkeypatch.setenv("GIT_TERMINAL_PROMPT", "ambient")
+    if config is not None:
+        (tmp_path / "tsugite").mkdir()
+        (tmp_path / "tsugite" / "config.json").write_text(json.dumps(config))
+    _, store = runtime
+    tid = terminal_tools.pty_create("echo out=$PAGER $GIT_TERMINAL_PROMPT", env=env)["terminal_id"]
+    _wait_until_terminal_state(store, tid)
+    assert f"out={expected}" in terminal_tools.pty_capture(tid)["text"]

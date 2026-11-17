@@ -19,6 +19,7 @@ import signal as _signal
 from typing import Optional
 
 from tsugite.agent_runner.helpers import get_agent_env
+from tsugite.config import load_config
 from tsugite.tools import tool
 from tsugite_pty.pty_manager import DEFAULT_COLS, DEFAULT_ROWS, validate_winsize
 
@@ -96,7 +97,8 @@ def pty_create(
     Args:
         cmd: Shell command line (passed through `sh -c`).
         cwd: Working directory. Defaults to the daemon's cwd.
-        env: Extra environment variables merged on top of the daemon env.
+        env: Extra environment variables merged on top of the daemon env and the
+            `non_interactive_env` config defaults.
         cols: Terminal width in columns.
         rows: Terminal height in rows.
 
@@ -115,6 +117,7 @@ def pty_create(
     except ValueError as e:
         return {"error": str(e)}
     parent_session_id = get_current_session_id()
+    env = {**load_config().resolved_non_interactive_env(), **get_agent_env(), **(env or {})}
 
     try:
         session = spawn_terminal(
@@ -122,7 +125,7 @@ def pty_create(
             manager=_pty_manager,
             cmd=cmd,
             cwd=cwd,
-            env={**get_agent_env(), **(env or {})},
+            env=env,
             parent_session_id=parent_session_id,
             on_state_change=_state_change_callback,
             cols=cols,

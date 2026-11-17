@@ -1,9 +1,12 @@
 """`execute_shell_command` and `tools.shell.run` must run in the workspace
 bound to the current task via the workspace ContextVar."""
 
+import json
+
 import pytest
 
 from tsugite.cli.helpers import set_workspace_dir
+from tsugite.config import NON_INTERACTIVE_ENV, Config, load_config
 from tsugite.tools.shell import run as shell_run
 from tsugite.utils import execute_shell_command
 
@@ -85,3 +88,40 @@ def test_execute_shell_command_env_kwarg_shell_false(workspace):
 def test_execute_shell_command_replaces_undecodable_bytes(workspace):
     output = execute_shell_command("printf 'ok\\313end'; printf 'err\\377' >&2", cwd=workspace)
     assert output == "ok�end\nerr�"
+
+
+@pytest.mark.parametrize(
+    "env, config, expected",
+    [
+        (None, None, "cat 0"),
+        ({"PAGER": "mine"}, None, "mine 0"),
+        (None, {"non_interactive_env": {}}, "less ambient"),
+        (None, {"non_interactive_env": {"PAGER": "more"}}, "more ambient"),
+    ],
+)
+def test_execute_shell_command_non_interactive_env(workspace, monkeypatch, xdg_config_file, env, config, expected):
+    monkeypatch.setenv("PAGER", "less")
+    monkeypatch.setenv("GIT_TERMINAL_PROMPT", "ambient")
+    xdg_config_file.write_text(json.dumps(config or {}))
+    output = execute_shell_command("echo $PAGER $GIT_TERMINAL_PROMPT", cwd=workspace, env=env)
+    assert output.strip() == expected
+
+
+@pytest.mark.parametrize("env", [{"A=B": "x"}, {"": "x"}, {"A": "x\0y"}])
+def test_non_interactive_env_rejects_invalid_entries(env):
+    with pytest.raises(ValueError):
+        Config(non_interactive_env=env)
+
+
+def test_load_config_drops_invalid_non_interactive_env(xdg_config_file, capsys):
+    xdg_config_file.write_text(json.dumps({"non_interactive_env": {"A=B": "x"}, "default_model": "m"}))
+    config = load_config()
+    assert config.default_model == "m"
+    assert config.resolved_non_interactive_env() == NON_INTERACTIVE_ENV
+    assert "invalid non_interactive_env" in capsys.readouterr().out
+
+
+def test_load_config_warns_on_invalid_other_field(xdg_config_file, capsys):
+    xdg_config_file.write_text(json.dumps({"default_model": 5}))
+    assert load_config() == Config()
+    assert "Failed to load config" in capsys.readouterr().out

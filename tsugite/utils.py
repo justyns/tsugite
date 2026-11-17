@@ -12,6 +12,8 @@ from typing import Any, Dict, List, Tuple
 import html2text
 import yaml
 
+from tsugite.config import load_config
+
 
 def atomic_write_text(path: Path, text: str) -> None:
     """Write ``text`` to ``path`` so a reader never sees a partial file.
@@ -102,8 +104,8 @@ def execute_shell_command(
         shell: Whether to use shell execution
         cwd: Directory to run in. Defaults to the bound workspace ContextVar,
             else the process cwd.
-        env: Extra environment variables for the child process. When provided,
-            merged on top of os.environ so the child still inherits PATH/HOME.
+        env: Extra environment variables for the child process, merged on top of
+            os.environ and the `non_interactive_env` config defaults.
 
     Returns:
         Command output including stdout, stderr, and exit code
@@ -119,9 +121,10 @@ def execute_shell_command(
         cwd = get_workspace_dir()
     resolved_cwd = str(cwd) if cwd is not None else None
 
+    # Deferred import: tsugite.agent_runner.helpers imports from tsugite.utils.
     from tsugite.agent_runner.helpers import get_agent_env
 
-    subprocess_env = {**os.environ, **get_agent_env(), **(env or {})}
+    subprocess_env = {**os.environ, **load_config().resolved_non_interactive_env(), **get_agent_env(), **(env or {})}
 
     try:
         args = command if shell else shlex.split(command)
