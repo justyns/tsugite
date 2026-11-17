@@ -31,6 +31,7 @@ from tsugite.events import (
     TaskStartEvent,
     WarningEvent,
 )
+from tsugite.exceptions import fallback_kind
 from tsugite.providers.base import CompletionResponse as ProviderResponse
 from tsugite.skill_discovery import Skill
 
@@ -48,6 +49,7 @@ RETURN_VALUE_REPR_MAX = 2048
 DEFAULT_MAX_TURNS = 10  # Maximum reasoning iterations before the run is cut off
 
 _LLM_WAIT_HEARTBEAT_INTERVAL = 10.0
+_RESUME_CONTEXT_KEYS = ("resume_session", "resume_after_compaction", "resume_cost_baseline")
 
 
 def _safe_json(value: Any) -> Any:
@@ -425,7 +427,7 @@ class TsugiteAgent:
             expects_action: Set for a scheduled run or a step with ``assign=``. Ending
                 without executing any code records ``no_action`` instead of ``success``.
         """
-        from tsugite.models import get_model_kwargs, get_provider_and_model
+        from tsugite.models import resolve_model_chain
 
         self.model_string = model_string
         self.tools = tools
@@ -467,10 +469,9 @@ class TsugiteAgent:
 
         self._inject_tools_into_executor()
 
-        self._provider_name, self._provider, self._model_id = get_provider_and_model(model_string)
-        self._model_kwargs = get_model_kwargs(model_string, **(model_kwargs or {}))
-
-        self._provider.set_context(
+        self._chain = resolve_model_chain(model_string)
+        self._requested_model_kwargs = model_kwargs or {}
+        self._provider_context = dict(
             resume_session=resume_session,
             resume_after_compaction=resume_after_compaction,
             resume_cost_baseline=resume_cost_baseline,
@@ -478,6 +479,27 @@ class TsugiteAgent:
             skills=self.skills,
             previous_messages=self.previous_messages,
         )
+        self._bind_member(self._next_index(-1) if len(self._chain) > 1 else 0)
+
+    def _next_index(self, after: int) -> Optional[int]:
+        """Index of the first chain member past `after` that no provider has permanently refused."""
+        from tsugite.models import unavailable_models
+
+        return next((i for i in range(after + 1, len(self._chain)) if self._chain[i] not in unavailable_models), None)
+
+    def _bind_member(self, index: Optional[int], last_error: Optional[BaseException] = None) -> None:
+        from tsugite.models import get_model_kwargs, get_provider_and_model, parse_model_string
+
+        if index is None:
+            suffix = f" Last error: {last_error}" if last_error else ""
+            raise RuntimeError(f"No available model left in model chain {self.model_string!r}: {self._chain}.{suffix}")
+        self._index = index
+        self._member = self._chain[index]
+        self._provider_name, self._provider, self._model_id = get_provider_and_model(self._member)
+        self._model_kwargs = get_model_kwargs(self._member, **self._requested_model_kwargs)
+        same_provider = self._provider_name == parse_model_string(self._chain[0])[0]
+        context = {k: v for k, v in self._provider_context.items() if same_provider or k not in _RESUME_CONTEXT_KEYS}
+        self._provider.set_context(**context)
 
     def _inject_tools_into_executor(self):
         """Register tools with the executor; each backend handles dispatch its own way."""
@@ -940,10 +962,25 @@ class TsugiteAgent:
                 await task
 
     async def _provider_turn(self, messages, turn_num, stream) -> TurnResult:
-        """Execute one turn via the provider system."""
-        if self._pre_llm_call is not None:
-            await self._pre_llm_call(messages, self._model_id)
+        """Run one turn, moving to the next chain member when the provider fails in a way that advances it."""
+        from tsugite.models import unavailable_models
 
+        while True:
+            self._chunk_emitted = False
+            if self._pre_llm_call is not None:
+                await self._pre_llm_call(messages, self._model_id)
+            try:
+                return await self._provider_turn_once(messages, turn_num, stream)
+            except Exception as e:
+                kind = fallback_kind(e)
+                if kind is None or len(self._chain) == 1 or self._chunk_emitted:
+                    raise
+                if kind == "permanent":
+                    unavailable_models.add(self._member)
+                logger.warning("Model %s failed (%s): %s; trying next chain member", self._member, kind, e)
+                self._bind_member(self._next_index(self._index), e)
+
+    async def _provider_turn_once(self, messages, turn_num, stream) -> TurnResult:
         self._record_model_request(messages, turn_num)
 
         async with self._llm_wait_heartbeat():
@@ -974,6 +1011,7 @@ class TsugiteAgent:
             if chunk.content:
                 content += chunk.content
                 if self.event_bus:
+                    self._chunk_emitted = True
                     self.event_bus.emit(StreamChunkEvent(chunk=chunk.content))
                 if len(content) - checked_len >= _RUNAWAY_CHECK_STRIDE:
                     checked_len = len(content)
@@ -986,6 +1024,7 @@ class TsugiteAgent:
             if getattr(chunk, "reasoning_content", ""):
                 reasoning += chunk.reasoning_content
                 if self.event_bus:
+                    self._chunk_emitted = True
                     self.event_bus.emit(ReasoningContentEvent(content=chunk.reasoning_content, step=turn_num + 1))
             if chunk.done:
                 final_chunk = chunk

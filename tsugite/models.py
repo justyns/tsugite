@@ -58,8 +58,22 @@ def resolve_effective_model(
     return model
 
 
+def resolve_model_chain(model_string: str) -> list[str]:
+    """Resolve a model string or alias to its ordered members.
+
+    A plain model string or a string alias is a one-member chain.
+    """
+    from tsugite.config import get_model_alias
+
+    if ":" in model_string:
+        return [model_string]
+
+    value = get_model_alias(model_string)
+    return value if isinstance(value, list) else [value or model_string]
+
+
 def resolve_model_alias(model_string: str) -> str:
-    """Resolve a model alias to its full model string.
+    """Resolve a model alias to its full model string (the first member of a chain).
 
     Examples:
         >>> resolve_model_alias("cheap")  # if alias exists
@@ -67,16 +81,11 @@ def resolve_model_alias(model_string: str) -> str:
         >>> resolve_model_alias("ollama:qwen2.5-coder:7b")
         "ollama:qwen2.5-coder:7b"
     """
-    from tsugite.config import get_model_alias
+    return resolve_model_chain(model_string)[0]
 
-    if ":" in model_string:
-        return model_string
 
-    alias_value = get_model_alias(model_string)
-    if alias_value:
-        return alias_value
-
-    return model_string
+# Chain members a provider refused permanently (model not available on the account).
+unavailable_models: set[str] = set()
 
 
 def parse_model_string(model_string: str) -> tuple[str, str, Optional[str]]:

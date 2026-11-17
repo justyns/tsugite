@@ -3,7 +3,7 @@
 import json
 import os
 from pathlib import Path
-from typing import Annotated, Any, Callable, Dict, List, Literal, Optional
+from typing import Annotated, Any, Callable, Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -149,6 +149,9 @@ class EgressFilterConfig(BaseModel):
     strings: List[Annotated[str, StringConstraints(min_length=1)]] = Field(default_factory=list)
 
 
+ModelAlias = Union[str, Annotated[List[str], Field(min_length=1)]]
+
+
 class Config(BaseModel):
     """Tsugite configuration."""
 
@@ -158,7 +161,7 @@ class Config(BaseModel):
     )
 
     default_model: Optional[str] = None
-    model_aliases: Dict[str, str] = Field(default_factory=dict)
+    model_aliases: Dict[str, ModelAlias] = Field(default_factory=dict)
     default_base_agent: Optional[str] = None
     default_workspace: Optional[str] = None
     history_enabled: bool = True
@@ -287,15 +290,15 @@ def remove_model_alias(alias: str, path: Optional[Path] = None) -> bool:
     return False
 
 
-def get_model_alias(alias: str, path: Optional[Path] = None) -> Optional[str]:
-    """Get the model string for an alias.
+def get_model_alias(alias: str, path: Optional[Path] = None) -> Optional[ModelAlias]:
+    """Get the value of an alias: a model string or a list of them.
 
     Args:
         alias: Alias name to look up
         path: Path to config.json file. If None, uses default path
 
     Returns:
-        Model string if alias exists, None otherwise
+        Alias value if alias exists, None otherwise
     """
     config = load_config(path)
     return config.model_aliases.get(alias)

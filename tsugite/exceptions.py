@@ -1,7 +1,9 @@
 """Custom exception classes for Tsugite."""
 
 import builtins
-from typing import Any, List, Optional
+from typing import Any, List, Literal, Optional
+
+import httpx
 
 
 class StateSerializationError(RuntimeError):
@@ -73,6 +75,43 @@ def is_prompt_too_long_error(error: BaseException | str) -> bool:
     """
     s = str(error).lower()
     return any(needle in s for needle in ("prompt is too long", "prompt too long", "context length exceeded"))
+
+
+_TRANSIENT_NEEDLES = (
+    "rate limit",
+    "usage limit",
+    "overloaded",
+    "timed out",
+    "timeout",
+    "connection",
+    "unauthorized",
+    "invalid api key",
+)
+_PERMANENT_NEEDLES = ("not supported when using", "model_not_found")
+
+
+def fallback_kind(error: BaseException) -> Optional[Literal["transient", "permanent"]]:
+    """Classify a provider failure for model-chain fallback.
+
+    ``transient`` (429, 5xx, 401/403/404, timeouts, connection errors, auth text) and
+    ``permanent`` (model not on the account) advance the chain; only ``permanent`` also marks
+    the member unavailable.
+    ``None`` (context overflow, anything unrecognised) does not advance.
+    """
+    if is_prompt_too_long_error(error):
+        return None
+    text = str(error).lower()
+    if any(needle in text for needle in _PERMANENT_NEEDLES):
+        return "permanent"
+    if isinstance(error, httpx.HTTPStatusError):
+        code = error.response.status_code
+        if code in (401, 403, 404, 429) or code >= 500:
+            return "transient"
+    if isinstance(error, (httpx.TransportError, TimeoutError, ConnectionError)):
+        return "transient"
+    if any(needle in text for needle in _TRANSIENT_NEEDLES):
+        return "transient"
+    return None
 
 
 def is_unresumable_history_error(error: BaseException | str) -> bool:
