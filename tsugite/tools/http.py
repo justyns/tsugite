@@ -25,6 +25,10 @@ _MAX_REDIRECTS = 5
 _MIN_ARTICLE_CHARS = 200
 _ARTICLE_PAGE_RATIO = 10
 
+# readability can keep one half of an article split across sibling containers. Below this share of
+# the page's first <article>, that element is returned instead.
+_MIN_ARTICLE_SHARE = 0.6
+
 # A stripped page this short beside raw HTML this large is a JS-rendered shell, and a short
 # page containing one of these strings is a bot interstitial.
 _SHELL_RAW_CHARS = 10_000
@@ -199,11 +203,21 @@ def fetch_text(
     if not extract_article:
         return page
 
-    article = convert_html_to_markdown(_extract_article(text))
-    article_len = len(article.strip())
-    if article_len >= _MIN_ARTICLE_CHARS or article_len * _ARTICLE_PAGE_RATIO >= page_len:
-        return article
-    return page
+    article = convert_html_to_markdown(_extract_article(text)).strip()
+    article_len = len(article)
+    squashed_article = " ".join(article.split())
+    import lxml.html  # installed with readability-lxml
+
+    tree = lxml.html.fromstring(text.encode(), parser=lxml.html.HTMLParser(encoding="utf-8"))
+    for element in tree.xpath("//article"):
+        full_article = convert_html_to_markdown(lxml.html.tostring(element, encoding="unicode")).strip()
+        if squashed_article in " ".join(full_article.split()):
+            if article_len < _MIN_ARTICLE_SHARE * len(full_article):
+                return full_article
+            break
+    if article_len < _MIN_ARTICLE_CHARS and article_len * _ARTICLE_PAGE_RATIO < page_len:
+        return page
+    return article
 
 
 # No sensitive_args: the built-in key rules already redact Authorization,

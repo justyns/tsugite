@@ -2,6 +2,7 @@
 
 import json
 import sys
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -9,6 +10,7 @@ import pytest
 
 from tsugite.exceptions import ToolUnavailableError
 from tsugite.tools.http import HttpResponse, _default_headers, download_file, fetch_json, fetch_text, http_request
+from tsugite.utils import convert_html_to_markdown
 
 # --- http_request tests ---
 
@@ -516,3 +518,80 @@ def test_fetch_text_unreadable_error_includes_the_short_text(mock_httpx_client):
 
     with pytest.raises(RuntimeError, match="All systems operational"):
         fetch_text("https://example.com")
+
+
+def test_fetch_text_extract_article_recovers_split_article(mock_httpx_client):
+    """An article split across containers is returned whole from the <article> element."""
+    html = (Path(__file__).parent / "fixtures" / "split_article.html").read_text()
+    mock_httpx_client.request.return_value = _mock_response(200, text=html, headers={"content-type": "text/html"})
+
+    result = fetch_text("https://example.com", extract_article=True)
+
+    assert "Final paragraph of the example story." in result
+    assert "Footer link" not in result
+
+
+def test_fetch_text_extract_article_keeps_extraction_matching_main_element(mock_httpx_client):
+    body = "<p>" + "Sentence that readability and the café element both hold. " * 20 + "</p>"
+    extra = "Trailing note in the article element only. " * 3
+    html = f"<html><body><nav>{'Menu link ' * 20}</nav><article>{body}<p>{extra}</p></article></body></html>"
+    mock_httpx_client.request.return_value = _mock_response(200, text=html, headers={"content-type": "text/html"})
+
+    with patch("readability.Document") as doc:
+        doc.return_value.summary.return_value = f'<body id="readabilityBody">{body}</body>'
+        result = fetch_text("https://example.com", extract_article=True)
+
+    assert result == convert_html_to_markdown(body).strip()
+
+
+def test_fetch_text_extract_article_ignores_article_unrelated_to_extraction(mock_httpx_client):
+    featured = "<p>" + "Featured story sentence that is long and unrelated. " * 40 + "</p>"
+    body = "<p>" + "Requested story sentence that readability extracted. " * 8 + "</p>"
+    html = f"<html><body><article>{featured}</article><article>{body}</article></body></html>"
+    mock_httpx_client.request.return_value = _mock_response(200, text=html, headers={"content-type": "text/html"})
+
+    with patch("readability.Document") as doc:
+        doc.return_value.summary.return_value = f'<body id="readabilityBody">{body}</body>'
+        result = fetch_text("https://example.com", extract_article=True)
+
+    assert "Requested story sentence" in result
+    assert "Featured story" not in result
+
+
+def test_fetch_text_extract_article_prefers_article_over_page_when_extraction_is_short(mock_httpx_client):
+    short = "<p>Short lede.</p>"
+    story = "<p>" + "Full story sentence inside the article element. " * 20 + "</p>"
+    html = f"<html><body><nav>{'Nav link text ' * 100}</nav><article>{short}{story}</article></body></html>"
+    mock_httpx_client.request.return_value = _mock_response(200, text=html, headers={"content-type": "text/html"})
+
+    with patch("readability.Document") as doc:
+        doc.return_value.summary.return_value = f'<body id="readabilityBody">{short}</body>'
+        result = fetch_text("https://example.com", extract_article=True)
+
+    assert "Full story sentence" in result
+    assert "Nav link text" not in result
+
+
+def test_fetch_text_extract_article_matches_extraction_despite_whitespace_differences(mock_httpx_client):
+    first = "Story sentence that readability extracted from the article. " * 2
+    second = "Second story sentence that readability extracted too. " * 2
+    rest = "<p>" + "Later story sentence only the article element holds. " * 20 + "</p>"
+    html = f"<html><body><nav>{'Nav link text ' * 100}</nav><article><div>{first}<br>{second}</div>{rest}</article></body></html>"
+    mock_httpx_client.request.return_value = _mock_response(200, text=html, headers={"content-type": "text/html"})
+
+    with patch("readability.Document") as doc:
+        doc.return_value.summary.return_value = f'<body id="readabilityBody"><p>{first}</p><p>{second}</p></body>'
+        result = fetch_text("https://example.com", extract_article=True)
+
+    assert "Later story sentence" in result
+    assert "Nav link text" not in result
+
+
+def test_fetch_text_extract_article_handles_xml_declaration(mock_httpx_client):
+    body = "<p>" + "Sentence in an XHTML page, café. " * 20 + "</p>"
+    html = f'<?xml version="1.0" encoding="utf-8"?><html><body><article>{body}</article></body></html>'
+    mock_httpx_client.request.return_value = _mock_response(200, text=html, headers={"content-type": "text/html"})
+
+    result = fetch_text("https://example.com", extract_article=True)
+
+    assert "Sentence in an XHTML page, café." in result
