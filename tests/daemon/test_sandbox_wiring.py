@@ -358,3 +358,96 @@ class TestSandboxStartupCheck:
         monkeypatch.setattr(HozoSandbox, "check_available", staticmethod(lambda: False))
         config = self._config(tmp_path, SandboxSettings(enabled=False))
         check_sandbox_prerequisites(config)  # disabled sandbox => no requirement
+
+
+class TestContainerSocketWarning:
+    def _config(self, tmp_path, sandbox=None):
+        return DaemonConfig(state_dir=tmp_path, default_workspace_dir=tmp_path, sandbox=sandbox)
+
+    def _host(self, monkeypatch, group_names=(), writable=(), gids=(1000,), egid=1001):
+        from types import SimpleNamespace
+
+        def getgrnam(name):
+            if name not in group_names:
+                raise KeyError(name)
+            return SimpleNamespace(gr_name=name, gr_gid=1000)
+
+        monkeypatch.setattr("os.getgroups", lambda: list(gids))
+        monkeypatch.setattr("os.getegid", lambda: egid)
+        monkeypatch.setattr("grp.getgrnam", getgrnam)
+        monkeypatch.setattr("os.access", lambda path, mode: path in writable)
+
+    @pytest.mark.parametrize(
+        "group_names,writable,gids,egid",
+        [
+            (["docker"], (), (1000,), 1001),
+            (["podman"], (), (1000,), 1001),
+            (["docker"], (), (), 1000),
+            ([], ["/run/docker.sock"], (1000,), 1001),
+            ([], ["/run/podman/podman.sock"], (1000,), 1001),
+        ],
+    )
+    def test_warns_when_user_reaches_container_socket(
+        self, tmp_path, monkeypatch, caplog, group_names, writable, gids, egid
+    ):
+        from tsugite_daemon.gateway import warn_container_socket_access
+
+        self._host(monkeypatch, group_names, writable, gids, egid)
+        warn_container_socket_access(self._config(tmp_path))
+        assert "equivalent to running as root" in caplog.text
+
+    def test_silent_without_access(self, tmp_path, monkeypatch, caplog):
+        from tsugite_daemon.gateway import warn_container_socket_access
+
+        self._host(monkeypatch)
+        warn_container_socket_access(self._config(tmp_path))
+        assert caplog.text == ""
+
+    @pytest.mark.parametrize("bind", ["/run", "/var/run"])
+    def test_warns_when_extra_rw_binds_cover_run(self, tmp_path, monkeypatch, caplog, bind):
+        from tsugite_daemon.gateway import warn_container_socket_access
+
+        self._host(monkeypatch)
+        warn_container_socket_access(self._config(tmp_path, SandboxSettings(enabled=True, extra_rw_binds=[Path(bind)])))
+        assert "extra_rw_binds" in caplog.text
+
+    def test_warns_when_rw_bind_reaches_socket_through_symlink(self, tmp_path, monkeypatch, caplog):
+        import tsugite_daemon.gateway as gateway
+
+        (tmp_path / "real" / "podman").mkdir(parents=True)
+        (tmp_path / "var").mkdir()
+        (tmp_path / "var" / "run").symlink_to(tmp_path / "real")
+        monkeypatch.setattr(gateway, "CONTAINER_SOCKETS", (str(tmp_path / "real" / "podman" / "podman.sock"),))
+        self._host(monkeypatch)
+        bind = tmp_path / "var" / "run" / "podman"
+        gateway.warn_container_socket_access(
+            self._config(tmp_path, SandboxSettings(enabled=True, extra_rw_binds=[bind]))
+        )
+        assert "extra_rw_binds" in caplog.text
+
+    def test_symlink_loop_in_socket_path_does_not_raise(self, tmp_path, monkeypatch):
+        import tsugite_daemon.gateway as gateway
+
+        loop = tmp_path / "loop"
+        loop.symlink_to(loop)
+        monkeypatch.setattr(gateway, "CONTAINER_SOCKETS", (str(loop / "docker.sock"),))
+        self._host(monkeypatch)
+        gateway.warn_container_socket_access(
+            self._config(tmp_path, SandboxSettings(enabled=True, extra_rw_binds=[loop]))
+        )
+
+    def test_silent_for_unrelated_rw_bind(self, tmp_path, monkeypatch, caplog):
+        from tsugite_daemon.gateway import warn_container_socket_access
+
+        self._host(monkeypatch)
+        warn_container_socket_access(self._config(tmp_path, SandboxSettings(enabled=True, extra_rw_binds=[tmp_path])))
+        assert caplog.text == ""
+
+    def test_silent_for_run_bind_when_sandbox_disabled(self, tmp_path, monkeypatch, caplog):
+        from tsugite_daemon.gateway import warn_container_socket_access
+
+        self._host(monkeypatch)
+        warn_container_socket_access(
+            self._config(tmp_path, SandboxSettings(enabled=False, extra_rw_binds=[Path("/run")]))
+        )
+        assert caplog.text == ""

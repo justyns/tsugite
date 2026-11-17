@@ -1,6 +1,7 @@
 """Main daemon gateway coordinating all adapters."""
 
 import asyncio
+import grp
 import json
 import logging
 import logging.handlers
@@ -155,6 +156,48 @@ def check_sandbox_prerequisites(config: DaemonConfig) -> None:
         )
 
 
+CONTAINER_SOCKETS = ("/var/run/docker.sock", "/run/docker.sock", "/run/podman/podman.sock")
+CONTAINER_GROUPS = ("docker", "podman")
+
+
+def _group_gid(name: str) -> int | None:
+    try:
+        return grp.getgrnam(name).gr_gid
+    except KeyError:
+        return None
+
+
+def _resolve(path: str) -> Path:
+    try:
+        return Path(path).resolve()
+    except RuntimeError:  # symlink loop on Python < 3.13
+        return Path(os.path.abspath(path))
+
+
+def warn_container_socket_access(config: DaemonConfig) -> None:
+    """Log a warning when the daemon user can reach a container socket. Advisory only."""
+    gids = set(os.getgroups()) | {os.getegid()}
+    groups = [n for n in CONTAINER_GROUPS if _group_gid(n) in gids]
+    sockets = [s for s in CONTAINER_SOCKETS if os.access(s, os.W_OK)]
+    if groups or sockets:
+        logger.warning(
+            "The daemon user can reach a container socket (groups: %s; writable sockets: %s). "
+            "Unsandboxed agents on this host are equivalent to running as root: "
+            "a container can mount the host filesystem.",
+            ", ".join(groups) or "none",
+            ", ".join(sockets) or "none",
+        )
+
+    binds = config.sandbox.extra_rw_binds if config.sandbox and config.sandbox.enabled else []
+    exposed = [str(b) for b in binds if any(_resolve(s).is_relative_to(_resolve(b)) for s in CONTAINER_SOCKETS)]
+    if exposed:
+        logger.warning(
+            "sandbox.extra_rw_binds mounts %s into the sandbox, which can include a container socket. "
+            "Where the daemon user can use that socket, a sandboxed agent is equivalent to running as root.",
+            ", ".join(exposed),
+        )
+
+
 # DaemonConfig sections that only take effect at boot: a change to any of them is
 # reported as restart_required. The rest (runtime defaults, notification_channels,
 # identity_links) are hot-reconciled. Exported so the coverage test checks the same
@@ -223,6 +266,8 @@ class Gateway:
         # Fail closed: refuse to start if an agent opted into sandboxing but the
         # host can't provide it, rather than silently running its code unsandboxed.
         check_sandbox_prerequisites(self.config)
+
+        warn_container_socket_access(self.config)
 
         loop = asyncio.get_running_loop()
 
