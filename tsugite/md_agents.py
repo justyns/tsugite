@@ -123,6 +123,8 @@ class AgentConfig(BaseModel):
     # it can never disable the sandbox or widen network beyond the daemon ceiling.
     sandbox: Optional[Dict[str, Any]] = None
     allowed_secrets: List[str] = Field(default_factory=list)  # Per-agent secret allowlist (empty = all allowed)
+    # Env vars for run(), PTYs, executors and the sandbox, rendered as Jinja
+    env: Dict[str, str] = Field(default_factory=dict)
     hooks: bool = True  # false skips every workspace and plugin hook; plugin tools still load
     skip_hooks: List[str] = Field(default_factory=list)  # Hook names or phases to skip
     run_if: Optional[str] = Field(
@@ -136,6 +138,14 @@ class AgentConfig(BaseModel):
             ]
         },
     )
+
+    @field_validator("env", mode="after")
+    @classmethod
+    def validate_env_names(cls, v: Dict[str, str]) -> Dict[str, str]:
+        bad = [k for k in v if not k or "=" in k or "\0" in k]
+        if bad:
+            raise ValueError(f"env names must be non-empty and contain no '=' or NUL, got: {bad}")
+        return v
 
     @field_validator("visibility", mode="after")
     @classmethod

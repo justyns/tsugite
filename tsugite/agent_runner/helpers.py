@@ -4,7 +4,7 @@ import contextvars
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from rich.console import Console
 
@@ -139,7 +139,7 @@ def build_sandbox_policy(
         no_network=ctx.no_network,
         extra_ro_binds=ctx.extra_ro_binds,
         extra_rw_binds=ctx.extra_rw_binds,
-        pass_env=ctx.pass_env,
+        pass_env=[*ctx.pass_env, *getattr(agent_config, "env", {})],
     )
     return config, ctx
 
@@ -157,6 +157,7 @@ _allowed_agents_var: contextvars.ContextVar[Optional[List[str]]] = contextvars.C
 _allowed_secrets_var: contextvars.ContextVar[Optional[List[str]]] = contextvars.ContextVar(
     "allowed_secrets", default=None
 )
+_agent_env_var: contextvars.ContextVar[Dict[str, str]] = contextvars.ContextVar("agent_env", default={})
 
 
 def set_current_agent(name: str) -> contextvars.Token:
@@ -193,6 +194,21 @@ def set_allowed_secrets(secrets: Optional[List[str]]) -> contextvars.Token:
 def reset_allowed_secrets(token: contextvars.Token) -> None:
     """Restore whatever secret allowlist was active before the matching set."""
     _allowed_secrets_var.reset(token)
+
+
+def set_agent_env(env: Dict[str, str]) -> contextvars.Token:
+    """Set the rendered frontmatter env for the current run. Returns a reset token."""
+    return _agent_env_var.set(env)
+
+
+def reset_agent_env(token: contextvars.Token) -> None:
+    """Restore whatever agent env was active before the matching set."""
+    _agent_env_var.reset(token)
+
+
+def get_agent_env() -> Dict[str, str]:
+    """Return the current run's frontmatter env, empty when none is bound."""
+    return _agent_env_var.get()
 
 
 def get_allowed_secrets() -> Optional[List[str]]:

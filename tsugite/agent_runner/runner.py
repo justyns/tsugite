@@ -30,10 +30,12 @@ from .helpers import (  # noqa: E402
     get_display_console,
     get_turn_id,
     get_ui_handler,
+    reset_agent_env,
     reset_allowed_secrets,
     reset_current_agent,
     reset_sandbox_context,
     reset_turn,
+    set_agent_env,
     set_allowed_secrets,
     set_current_agent,
     set_sandbox_context,
@@ -1199,8 +1201,12 @@ async def run_agent_async(
 
     # Scope this run's ambient state with tokens: an agent hook nests a full run
     # inside this one and must restore what it found rather than clobber it.
+    env_workspace = _resolve_workspace_dir(workspace, path_context)
+    env_context = {**context, **({"workspace": env_workspace} if env_workspace else {})}
+    rendered_env = {k: AgentRenderer().render_string(v, env_context) for k, v in agent_config.env.items()}
     agent_token = set_current_agent(agent_config.name)
     secrets_token = set_allowed_secrets(agent_config.allowed_secrets)
+    env_token = set_agent_env(rendered_env)
     turn_token = start_turn() if get_turn_id() is None else None
     access_token = current_access.set(None)
 
@@ -1237,6 +1243,7 @@ async def run_agent_async(
     finally:
         reset_current_agent(agent_token)
         reset_allowed_secrets(secrets_token)
+        reset_agent_env(env_token)
         reset_skip_hooks(skip_hooks_token)
         current_access.reset(access_token)
         if turn_token is not None:

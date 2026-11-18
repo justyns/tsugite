@@ -119,7 +119,9 @@ def execute_shell_command(
         cwd = get_workspace_dir()
     resolved_cwd = str(cwd) if cwd is not None else None
 
-    subprocess_env = {**os.environ, **env} if env else None
+    from tsugite.agent_runner.helpers import get_agent_env
+
+    subprocess_env = {**os.environ, **get_agent_env(), **(env or {})}
 
     try:
         args = command if shell else shlex.split(command)

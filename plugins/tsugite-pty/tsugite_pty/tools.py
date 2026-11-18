@@ -18,6 +18,7 @@ import logging
 import signal as _signal
 from typing import Optional
 
+from tsugite.agent_runner.helpers import get_agent_env
 from tsugite.tools import tool
 from tsugite_pty.pty_manager import DEFAULT_COLS, DEFAULT_ROWS, validate_winsize
 
@@ -121,7 +122,7 @@ def pty_create(
             manager=_pty_manager,
             cmd=cmd,
             cwd=cwd,
-            env=env,
+            env={**get_agent_env(), **(env or {})},
             parent_session_id=parent_session_id,
             on_state_change=_state_change_callback,
             cols=cols,

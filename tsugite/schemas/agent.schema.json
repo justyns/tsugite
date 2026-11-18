@@ -322,6 +322,13 @@
       "title": "Allowed Secrets",
       "type": "array"
     },
+    "env": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Env",
+      "type": "object"
+    },
     "hooks": {
       "default": true,
       "title": "Hooks",

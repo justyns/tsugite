@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from tsugite.agent_runner.helpers import get_agent_env
 from tsugite.permissions import get_permissions, web_fetch_blocked_hosts
 
 from .executor import EXECUTOR_BUILTIN_TOOLS, BlockNameOrigins, ExecutionResult, LocalExecutor
@@ -682,7 +683,7 @@ with open(RESULT_PATH, "w") as f:
                 os.unlink(fifo)
             os.mkfifo(fifo)
 
-        env = os.environ.copy()
+        env = {**os.environ, **get_agent_env()}
         env["_TSUGITE_REQ_PATH"] = req_fifo
         env["_TSUGITE_RESP_PATH"] = resp_fifo
 

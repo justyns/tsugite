@@ -17,6 +17,7 @@ import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+from tsugite.agent_runner.helpers import get_agent_env
 from tsugite.cli.helpers import get_workspace_dir
 from tsugite.providers.base import configured_binary, resolve_binary
 from tsugite_claude_code.usage import record_rate_limit
@@ -211,7 +212,7 @@ class ClaudeCodeProcess:
             cmd.extend(["--effort", effort])
 
         # Copy env but unset keys that trigger nested-session guard or API key usage
-        env = {k: v for k, v in os.environ.items() if k not in _CLAUDE_ENV_VARS}
+        env = {k: v for k, v in {**os.environ, **get_agent_env()}.items() if k not in _CLAUDE_ENV_VARS}
         # `--system-prompt-file` above makes tsugite the author of the prompt, but the
         # CLI still injects the operator's ~/.claude/CLAUDE.md and the cwd's CLAUDE.md
         # on top of it - instructions written for a different tool, aimed at this agent.
