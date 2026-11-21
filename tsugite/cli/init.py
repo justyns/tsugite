@@ -61,19 +61,6 @@ def fetch_provider_models(provider: str) -> List[str]:
         return []
 
 
-def provider_to_tsugite_format(model: str) -> str:
-    """Convert provider/model format to Tsugite format.
-
-    Args:
-        model: Model in provider format (e.g., "ollama/qwen2.5-coder:7b")
-
-    Returns:
-        Model in Tsugite format (e.g., "ollama:qwen2.5-coder:7b")
-    """
-    # Replace first / with :
-    return model.replace("/", ":", 1)
-
-
 def detect_available_providers() -> dict[str, int]:
     """Detect which LLM providers are available and count their models.
 
@@ -161,7 +148,7 @@ def prompt_for_model(providers: dict[str, int], skip_prompt: bool = False, defau
             return f"{selected_provider}:{model or 'default'}"
 
         # Convert to Tsugite format
-        tsugite_models = [provider_to_tsugite_format(m) for m in models]
+        tsugite_models = [m.replace("/", ":", 1) for m in models]
 
         if skip_prompt:
             return tsugite_models[0]

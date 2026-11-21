@@ -67,4 +67,3 @@ def test_append_event_handles_missing_session_gracefully(store, history_dir):
 
     assert get_history_backend().exists(sid)
     assert [e.type for e in get_history_backend().load(sid).load_events()] == ["reaction"]
-
