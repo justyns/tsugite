@@ -55,7 +55,7 @@ describe('parseArtifactOpen', () => {
 
   test('falls back to safe values for an unknown content type, mode or placement', () => {
     const out = parseArtifactOpen(
-      frame({ content_type: 'pdf', mode: 'edit', placement: 'floating' }),
+      frame({ content_type: 'docx', mode: 'edit', placement: 'floating' }),
     )!;
     expect(out.contentType).toBe('text');
     expect(out.mode).toBe('source');

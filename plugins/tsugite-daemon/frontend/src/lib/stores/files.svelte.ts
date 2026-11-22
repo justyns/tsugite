@@ -91,15 +91,19 @@ export class FilesStore {
   async download(path: string): Promise<void> {
     const qs = new URLSearchParams({ path, download: '1' });
     const resp = await api.getRaw(`/api/workspace/raw?${qs.toString()}`);
-    const url = URL.createObjectURL(await resp.blob());
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = path.split('/').pop() ?? path;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    saveBlob(await resp.blob(), path.split('/').pop() ?? path);
   }
+}
+
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 export const files = new FilesStore();

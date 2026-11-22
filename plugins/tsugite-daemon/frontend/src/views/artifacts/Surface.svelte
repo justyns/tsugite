@@ -18,10 +18,11 @@
   import { toasts } from '$lib/components/feedback/toast-store.svelte';
   import { markdownDoc } from '$lib/media/markdownDoc';
   import { readDocTheme } from '$lib/media/docTheme';
+  import { fetchWorkspaceBlob } from '$lib/media/workspaceImage';
   import { artifacts, type AgentArtifact } from '$lib/stores/artifacts.svelte';
   import { spaces } from '$lib/stores/spaces.svelte';
   import { theme } from '$lib/stores/theme.svelte';
-  import { files } from '$lib/stores/files.svelte';
+  import { files, saveBlob } from '$lib/stores/files.svelte';
   import { renderMarkdown } from '../files/wiki';
 
   let {
@@ -39,11 +40,14 @@
   const artifact = $derived(id ? artifacts.get(id, sessionId) : undefined);
 
   let body = $state<string | null>(null);
+  let binary = $state(false);
   let error = $state<string | null>(null);
   let loading = $state(false);
   let mode = $state<string>('rendered');
 
-  const renderable = $derived(artifact != null && artifact.contentType !== 'text');
+  const renderable = $derived(
+    artifact?.contentType === 'markdown' || artifact?.contentType === 'html',
+  );
   const html = $derived(artifact?.contentType === 'html' && mode === 'rendered');
   const markdown = $derived(artifact?.contentType === 'markdown' && mode === 'rendered');
   const rendered = $derived(
@@ -75,18 +79,40 @@
   // and the reply that arrives late belongs to a document nobody is showing.
   let loadSeq = 0;
 
+  // The raw route needs the Bearer header, so a PDF previews from a blob URL.
+  let previewUrl = $state<string | null>(null);
+  function setPreview(url: string | null) {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = url;
+  }
+  $effect(() => () => setPreview(null));
+
   async function load(doc: AgentArtifact) {
     const seq = ++loadSeq;
     error = null;
+    binary = false;
+    if (doc.contentType !== 'pdf') setPreview(null);
     if (doc.path === null) {
       body = doc.content;
       return;
     }
     loading = true;
     try {
-      const file = await files.read(doc.path, doc.sessionId);
-      if (seq !== loadSeq) return;
-      body = file.content ?? '';
+      if (doc.contentType === 'pdf') {
+        const blob = await fetchWorkspaceBlob(doc.path, doc.sessionId);
+        if (seq !== loadSeq) return;
+        // A blob URL is same-origin, so the unsandboxed frame only ever gets a PDF.
+        if (blob.type !== 'application/pdf')
+          throw new Error(`not a PDF (${blob.type || 'no type'})`);
+        setPreview(URL.createObjectURL(blob));
+        body = '';
+        binary = true;
+      } else {
+        const file = await files.read(doc.path, doc.sessionId);
+        if (seq !== loadSeq) return;
+        body = file.content ?? '';
+        binary = !file.is_text;
+      }
     } catch (err) {
       if (seq !== loadSeq) return;
       body = null;
@@ -101,6 +127,23 @@
       toasts.push('ok', 'Copied');
     } catch {
       toasts.push('err', 'Could not copy');
+    }
+  }
+
+  const EXTENSIONS: Record<string, string> = { markdown: '.md', html: '.html' };
+
+  async function download() {
+    const art = artifact!;
+    try {
+      if (art.path !== null) {
+        await files.download(art.path);
+        return;
+      }
+      const ext = EXTENSIONS[art.contentType] ?? '.txt';
+      const name = art.title.endsWith(ext) ? art.title : art.title + ext;
+      saveBlob(new Blob([body!]), name);
+    } catch {
+      toasts.push('err', 'Could not download');
     }
   }
 
@@ -125,8 +168,17 @@
         <Seg options={['rendered', 'source']} bind:value={mode} ariaLabel="Artifact view" />
       </span>
     {/if}
-    <Button size="sm" disabled={body === null} data-testid={TESTID.artifactCopy} onclick={copy}
-      >Copy</Button
+    <Button
+      size="sm"
+      disabled={body === null || binary}
+      data-testid={TESTID.artifactCopy}
+      onclick={copy}>Copy</Button
+    >
+    <Button
+      size="sm"
+      disabled={body === null}
+      data-testid={TESTID.artifactDownload}
+      onclick={download}>Download</Button
     >
     <button
       type="button"
@@ -139,7 +191,7 @@
     </button>
   </header>
 
-  <div class="art-body" class:is-frame={framed}>
+  <div class="art-body" class:is-frame={framed || previewUrl}>
     {#if !artifact}
       <!-- The slot is gone: an ephemeral artifact does not survive a reload, and
            there is nothing to re-read without a path. -->
@@ -158,6 +210,13 @@
       </PaneState>
     {:else if loading && body === null}
       <PaneState kind="loading" lines={7} />
+    {:else if previewUrl}
+      <iframe class="art-pdf" src={previewUrl} title={`Preview ${artifact.title}`}></iframe>
+    {:else if binary}
+      <PaneState kind="empty" title="No preview for this file">
+        {#snippet icon()}<Icon name="file" />{/snippet}
+        {#snippet hint()}<span>Download it to open it.</span>{/snippet}
+      </PaneState>
     {:else if framed}
       <HtmlPreview
         html={frameHtml}
@@ -184,6 +243,7 @@
   }
   .art-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2);
     padding: 7px 10px;
@@ -208,6 +268,7 @@
     font: 500 var(--fs-xs) / 1.4 var(--font-ui);
   }
   .art-title {
+    min-width: 0;
     color: var(--tx0);
     font: 600 var(--fs-sm) / 1.3 var(--font-ui);
     overflow: hidden;
@@ -246,6 +307,11 @@
     display: flex;
     padding: 0;
     overflow: hidden;
+  }
+  .art-pdf {
+    flex: 1;
+    border: 0;
+    width: 100%;
   }
   .art-raw {
     margin: 0;

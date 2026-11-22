@@ -1,7 +1,7 @@
 /// <reference types="@vitest/browser/context" />
 import { page } from '@vitest/browser/context';
 import { render } from 'vitest-browser-svelte';
-import { expect, test, vi, beforeEach } from 'vitest';
+import { afterEach, expect, test, vi, beforeEach } from 'vitest';
 import { TESTID } from '$lib/testids';
 import { theme } from '$lib/stores/theme.svelte';
 import { WORKSPACE } from '../files/__fixtures__/workspace';
@@ -22,6 +22,26 @@ beforeEach(async () => {
   spaces.spaces = [fresh];
   spaces.activeSpaceId = fresh.id;
 });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete (WORKSPACE.api as Record<string, unknown>).getRaw;
+});
+
+/** Record each blob `saveBlob` hands the browser, with the file name it suggests. */
+function captureSaves(): { name: string; blob: Blob }[] {
+  const saved: { name: string; blob: Blob }[] = [];
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+    saved.push({ name: '', blob: blob as Blob });
+    return 'blob:x';
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.at(-1)!.name = this.download;
+  });
+  return saved;
+}
 
 /** Feed the daemon's frame through the real store, as the shell sink does. */
 async function openArtifact(extra: Record<string, unknown> = {}) {
@@ -279,4 +299,116 @@ test('a denied clipboard write raises a toast', async () => {
   await page.getByTestId(TESTID.artifactCopy).click();
 
   await vi.waitFor(() => expect(toasts.items.map((t) => t.title)).toEqual(['Could not copy']));
+});
+
+test('a path-backed artifact downloads through the authenticated file route', async () => {
+  const getRaw = vi.fn().mockResolvedValue(new Response('raw bytes'));
+  (WORKSPACE.api as Record<string, unknown>).getRaw = getRaw;
+  const saved = captureSaves();
+  await openArtifact();
+  await mount();
+  await frameDoc();
+
+  await page.getByTestId(TESTID.artifactDownload).click();
+
+  await vi.waitFor(() => expect(saved).toHaveLength(1));
+  expect(getRaw).toHaveBeenCalledWith('/api/workspace/raw?path=ops%2Falpha.md&download=1');
+  expect(saved[0]!.name).toBe('alpha.md');
+  expect(await saved[0]!.blob.text()).toBe('raw bytes');
+});
+
+test.each([
+  ['markdown', 'Summary', 'Summary.md'],
+  ['html', 'Report', 'Report.html'],
+  ['text', 'log', 'log.txt'],
+  ['markdown', 'notes.md', 'notes.md'],
+])('inline %s content titled %s saves as %s', async (contentType, title, filename) => {
+  const saved = captureSaves();
+  await openArtifact({ path: null, content: 'body', content_type: contentType, title });
+  await mount();
+
+  await page.getByTestId(TESTID.artifactDownload).click();
+
+  expect(saved.map((s) => s.name)).toEqual([filename]);
+  expect(await saved[0]!.blob.text()).toBe('body');
+});
+
+test('download is disabled while nothing is loaded', async () => {
+  const { files } = await import('$lib/stores/files.svelte');
+  vi.spyOn(files, 'read').mockImplementation(() => new Promise(() => {}));
+  await openArtifact();
+  await mount();
+
+  await expect.element(page.getByTestId(TESTID.artifactDownload)).toBeDisabled();
+});
+
+test('a failed download raises a toast', async () => {
+  const { toasts } = await import('$lib/components/feedback/toast-store.svelte');
+  const { files } = await import('$lib/stores/files.svelte');
+  toasts.items = [];
+  vi.spyOn(files, 'download').mockRejectedValue(new Error('403'));
+  await openArtifact();
+  await mount();
+  await frameDoc();
+
+  await page.getByTestId(TESTID.artifactDownload).click();
+
+  await vi.waitFor(() => expect(toasts.items.map((t) => t.title)).toEqual(['Could not download']));
+});
+
+test('a binary file such as a PDF shows no preview and still downloads', async () => {
+  const { files } = await import('$lib/stores/files.svelte');
+  vi.spyOn(files, 'read').mockResolvedValue({
+    path: 'out/report.pdf',
+    content: null,
+    is_text: false,
+  });
+  const download = vi.spyOn(files, 'download').mockResolvedValue();
+  await openArtifact({
+    path: 'out/report.pdf',
+    content_type: 'text',
+    mode: 'source',
+    title: 'report.pdf',
+  });
+  await mount();
+
+  await expect.element(page.getByText('No preview for this file')).toBeVisible();
+  await expect.element(page.getByTestId(TESTID.artifactCopy)).toBeDisabled();
+  await page.getByTestId(TESTID.artifactDownload).click();
+
+  expect(download).toHaveBeenCalledWith('out/report.pdf');
+});
+
+test('a pdf artifact previews in a frame and downloads the file', async () => {
+  const { files } = await import('$lib/stores/files.svelte');
+  const read = vi.spyOn(files, 'read');
+  const fetchSpy = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(new Blob(['%PDF-1.4'], { type: 'application/pdf' })));
+  const download = vi.spyOn(files, 'download').mockResolvedValue();
+  await openArtifact({ path: 'out/report.pdf', content_type: 'pdf', title: 'report.pdf' });
+  await mount();
+
+  const frame = page.getByTitle('Preview report.pdf');
+  await expect.element(frame).toBeVisible();
+  expect((frame.element() as HTMLIFrameElement).src).toMatch(/^blob:/);
+  expect(String(fetchSpy.mock.calls[0]?.[0])).toContain('path=out%2Freport.pdf');
+  await expect.element(page.getByTestId(TESTID.artifactModeSeg)).not.toBeInTheDocument();
+  await expect.element(page.getByTestId(TESTID.artifactCopy)).toBeDisabled();
+  await page.getByTestId(TESTID.artifactDownload).click();
+
+  expect(download).toHaveBeenCalledWith('out/report.pdf');
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('a pdf artifact whose file is not a PDF is not framed', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(new Blob(['<script>parent.x = 1</script>'], { type: 'text/html' })),
+  );
+  await openArtifact({ path: 'out/report.pdf', content_type: 'pdf', title: 'report.pdf' });
+  await mount();
+
+  await expect.element(page.getByText('Could not read this artifact')).toBeVisible();
+  await expect.element(page.getByTitle('Preview report.pdf')).not.toBeInTheDocument();
 });

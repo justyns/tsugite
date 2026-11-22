@@ -5,7 +5,7 @@
  */
 import { authHeaders } from '$lib/api/client';
 
-async function fetchWorkspaceBlob(path: string, sessionId?: string | null): Promise<Blob> {
+export async function fetchWorkspaceBlob(path: string, sessionId?: string | null): Promise<Blob> {
   const qs = new URLSearchParams({ path, ...(sessionId ? { session_id: sessionId } : {}) });
   const resp = await fetch(`/api/workspace/raw?${qs.toString()}`, { headers: authHeaders() });
   if (!resp.ok) throw new Error(`workspace raw ${resp.status}`);

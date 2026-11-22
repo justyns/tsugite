@@ -21,11 +21,11 @@
 /** `event_type` of the daemon frame. Frozen; matches tsugite/tools/artifacts.py. */
 export const ARTIFACT_EVENT = 'artifact_open';
 
-export type ArtifactContentType = 'markdown' | 'html' | 'text';
+export type ArtifactContentType = 'markdown' | 'html' | 'text' | 'pdf';
 export type ArtifactMode = 'rendered' | 'source';
 export type ArtifactPlacement = 'right' | 'below';
 
-const CONTENT_TYPES: ArtifactContentType[] = ['markdown', 'html', 'text'];
+const CONTENT_TYPES: ArtifactContentType[] = ['markdown', 'html', 'text', 'pdf'];
 const PLACEMENTS: ArtifactPlacement[] = ['right', 'below'];
 
 export interface ArtifactOpen {

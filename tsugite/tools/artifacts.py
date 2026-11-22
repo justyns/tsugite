@@ -35,7 +35,7 @@ MAX_INLINE_CONTENT = 128_000
 # which is configurable and lower by default.
 MAX_ARTIFACT_FILE_BYTES = 4 * 1024 * 1024
 
-CONTENT_TYPES = ("markdown", "html", "text")
+CONTENT_TYPES = ("markdown", "html", "text", "pdf")
 MODES = ("rendered", "source")
 PLACEMENTS = ("right", "below")
 
@@ -56,6 +56,8 @@ def _infer_content_type(name: str) -> str:
         return "markdown"
     if suffix in (".html", ".htm"):
         return "html"
+    if suffix == ".pdf":
+        return "pdf"
     return "text"
 
 
@@ -117,8 +119,9 @@ def open_artifact(
             Mutually exclusive with `content`.
         content: Generated text to show instead of a file, for output that has no
             home on disk. Capped at 128KB - write a file and pass `path` for more.
-        content_type: "markdown", "html", or "text". Inferred from the file
-            extension when `path` is given; defaults to "text" for `content`.
+        content_type: "markdown", "html", "text", or "pdf". Inferred from the file
+            extension when `path` is given, "text" for `content`. A PDF previews in
+            the pane and needs `path` to a .pdf file.
         mode: "rendered" (default for markdown/HTML) or "source" to show the raw
             text. Plain text is always source - there is nothing to render.
         title: Pane title. Defaults to the file name, or "Artifact".
@@ -148,6 +151,8 @@ def open_artifact(
         raise ValueError("Invalid arguments: pass either path (a workspace file) or content (generated text)")
     if content_type is not None and content_type not in CONTENT_TYPES:
         raise ValueError(f"Invalid content_type '{content_type}': must be one of {', '.join(CONTENT_TYPES)}")
+    if content_type == "pdf" and not (path or "").lower().endswith(".pdf"):
+        raise ValueError("Invalid content_type 'pdf': pass path= to a .pdf file")
     if mode is not None and mode not in MODES:
         raise ValueError(f"Invalid mode '{mode}': must be one of {', '.join(MODES)}")
     if placement not in PLACEMENTS:

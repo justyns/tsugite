@@ -126,7 +126,7 @@ class TestArguments:
 
     def test_rejects_an_unknown_content_type(self, bus):
         with pytest.raises(ValueError, match="content_type"):
-            open_artifact(content="hi", content_type="pdf")
+            open_artifact(content="hi", content_type="docx")
 
     def test_rejects_an_unknown_mode(self, bus):
         with pytest.raises(ValueError, match="mode"):
@@ -155,6 +155,21 @@ class TestEventPayload:
         open_artifact(path="notes.md")
         assert bus.last["content_type"] == "markdown"
         assert bus.last["mode"] == "rendered"
+
+    def test_a_pdf_opens_rendered_from_its_path(self, bus, workspace):
+        (workspace / "out.pdf").write_bytes(b"%PDF-1.4\n")
+        open_artifact(path="out.pdf")
+        assert bus.last["content_type"] == "pdf"
+        assert bus.last["mode"] == "rendered"
+
+    def test_a_pdf_needs_a_path_not_inline_content(self, bus):
+        with pytest.raises(ValueError, match="pdf"):
+            open_artifact(content="%PDF", content_type="pdf")
+
+    def test_pdf_is_rejected_for_a_file_that_is_not_a_pdf(self, bus, workspace):
+        (workspace / "x.html").write_text("<script>alert(1)</script>")
+        with pytest.raises(ValueError, match="pdf"):
+            open_artifact(path="x.html", content_type="pdf")
 
     def test_a_file_with_no_rendered_form_opens_as_source(self, bus, workspace):
         (workspace / "run.log").write_text("line\n")

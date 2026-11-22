@@ -190,6 +190,7 @@ export const TESTID = {
   artifactHtmlFrame: 'artifact-html-frame',
   artifactClose: 'artifact-close',
   artifactCopy: 'artifact-copy',
+  artifactDownload: 'artifact-download',
   // Agents builder view
   agentsRoster: 'agents-roster',
   agentsSearch: 'agents-search',
