@@ -397,7 +397,8 @@ def get_skills_for_template() -> List[Dict[str, str]]:
     Returns:
         List of dicts with 'name' and 'description' keys
     """
-    return get_available_skills_list()
+    manager = get_skill_manager()
+    return [{"name": skill.name, "description": skill.description} for skill in manager._model_visible_skills()]
 
 
 @tool
@@ -409,19 +410,6 @@ def get_failed_skills_for_template() -> List[Dict[str, str]]:
         Empty list when all skills are healthy.
     """
     return get_failed_skills_list()
-
-
-def get_available_skills_list() -> List[Dict[str, str]]:
-    """Get list of all available skills as dicts (for template rendering).
-
-    This is a non-@tool function used internally by prefetch to provide
-    skill data to templates in a format Jinja2 can iterate over.
-
-    Returns:
-        List of dicts with 'name' and 'description' keys
-    """
-    manager = get_skill_manager()
-    return [{"name": skill.name, "description": skill.description} for skill in manager._model_visible_skills()]
 
 
 def get_failed_skills_list() -> List[Dict[str, str]]:

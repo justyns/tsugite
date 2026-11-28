@@ -604,10 +604,10 @@ class TestDisableModelInvocation:
         assert "gated-skill" not in listing
 
     def test_template_list_omits_gated(self, manager):
-        from tsugite.tools.skills import get_available_skills_list
+        from tsugite.tools.skills import get_skills_for_template
 
         set_skill_manager(manager)
-        names = [s["name"] for s in get_available_skills_list()]
+        names = [s["name"] for s in get_skills_for_template()]
         assert "open-skill" in names
         assert "gated-skill" not in names
 
