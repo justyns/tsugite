@@ -86,14 +86,10 @@ def interpolate_command(command_template: str, params: Dict[str, Any]) -> str:
         >>> interpolate_command("rg {pattern} {path}", {"pattern": "test", "path": "."})
         'rg test .'
     """
-    # Handle boolean flags specially
     interpolated = command_template
 
-    # First, handle any boolean parameters with flags
     for key, value in params.items():
-        # If value is boolean and the key appears with a flag placeholder
         if isinstance(value, bool):
-            # Replace {key} with flag or empty string
             flag_value = params.get(f"_flag_{key}", "")
             if value and flag_value:
                 interpolated = interpolated.replace(f"{{{key}}}", flag_value)
@@ -128,19 +124,14 @@ def create_shell_tool_function(definition: ShellToolDefinition):
             value = kwargs.get(param_name)
             validated_value = param_def.validate(value)
 
-            # Handle boolean flags
-            if param_def.type == "bool" and param_def.flag:
-                if validated_value:
-                    processed_params[f"_flag_{param_name}"] = param_def.flag
-                processed_params[param_name] = validated_value
-            else:
-                processed_params[param_name] = validated_value
+            if param_def.type == "bool" and param_def.flag and validated_value:
+                processed_params[f"_flag_{param_name}"] = param_def.flag
+            processed_params[param_name] = validated_value
 
         command = interpolate_command(definition.command, processed_params)
 
         return execute_shell_command(command, timeout=definition.timeout, shell=definition.shell)
 
-    # Set function metadata for tool registration
     shell_tool_func.__name__ = definition.name
     shell_tool_func.__doc__ = definition.description
 
@@ -154,7 +145,6 @@ def create_shell_tool_function(definition: ShellToolDefinition):
 
         annotations[param_name] = param_type
 
-        # Create Parameter with default if not required
         if param_def.required:
             param = inspect.Parameter(
                 param_name,
@@ -170,7 +160,6 @@ def create_shell_tool_function(definition: ShellToolDefinition):
             )
         params.append(param)
 
-    # Create new signature and assign it
     new_sig = inspect.Signature(params)
     shell_tool_func.__signature__ = new_sig
     shell_tool_func.__annotations__ = annotations

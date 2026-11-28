@@ -173,7 +173,7 @@ def ask_user(question: str, question_type: str = "text", options: Optional[List[
 
     try:
         with terminal_context() as console:
-            return handle_question_by_type(question_type, question, options, console, _flush_input_buffer)
+            return handle_question_by_type(question_type, question, options, console)
     except KeyboardInterrupt:
         raise RuntimeError("User input interrupted by keyboard interrupt")
 
@@ -251,7 +251,7 @@ def ask_user_batch(questions: List[dict]) -> dict:
 
                 console.print(f"[dim]Question {i}/{len(questions)}[/dim]")
 
-                answer = handle_question_by_type(q_type, q_text, options, console, _flush_input_buffer)
+                answer = handle_question_by_type(q_type, q_text, options, console)
                 responses[q_id] = answer
 
                 if i < len(questions):
@@ -292,51 +292,48 @@ def terminal_context():
         sys.stdin = old_stdin
 
 
-def ask_text_question(question: str, console: Console, flush_fn) -> str:
+def ask_text_question(question: str, console: Console) -> str:
     """Ask a freeform text question.
 
     Args:
         question: Question text
         console: Rich console for output
-        flush_fn: Function to flush input buffer
 
     Returns:
         User's text response
     """
     console.print(f"\n[cyan]Question:[/cyan] {question}")
-    flush_fn()
+    _flush_input_buffer()
     response = Prompt.ask("[yellow]Your answer[/yellow]", console=console)
     print(f"User answered: {response}")
     return response
 
 
-def ask_yes_no_question(question: str, console: Console, flush_fn) -> str:
+def ask_yes_no_question(question: str, console: Console) -> str:
     """Ask a yes/no question.
 
     Args:
         question: Question text
         console: Rich console for output
-        flush_fn: Function to flush input buffer
 
     Returns:
         "yes" or "no"
     """
     console.print(f"\n[cyan]Question:[/cyan] {question}")
-    flush_fn()
+    _flush_input_buffer()
     result = Confirm.ask("[yellow]Your answer[/yellow]", console=console)
     answer = "yes" if result else "no"
     print(f"User answered: {answer}")
     return answer
 
 
-def ask_choice_question(question: str, options: List[str], console: Console, flush_fn) -> str:
+def ask_choice_question(question: str, options: List[str], console: Console) -> str:
     """Ask a multiple choice question with arrow key navigation.
 
     Args:
         question: Question text
         options: List of choice options
         console: Rich console for output
-        flush_fn: Function to flush input buffer
 
     Returns:
         Selected option
@@ -345,10 +342,9 @@ def ask_choice_question(question: str, options: List[str], console: Console, flu
         KeyboardInterrupt: If user cancels with Ctrl+C
     """
     _ensure_nest_asyncio()
-    console.print()  # Add blank line for spacing
-    flush_fn()
+    console.print()
+    _flush_input_buffer()
 
-    # Small delay to prevent rapid double-press issues
     time.sleep(0.15)
 
     # Questionary needs real stdout for its TUI - temporarily restore it
@@ -395,7 +391,6 @@ def validate_batch_questions(questions: List[dict], valid_types: List[str]) -> N
         if not isinstance(q, dict):
             raise ValueError(f"Invalid questions[{i}] {q}: must be a dictionary")
 
-        # Check required fields
         if "question" not in q:
             raise ValueError(f"Invalid questions[{i}] {q}: missing required field 'question'")
 
@@ -403,11 +398,9 @@ def validate_batch_questions(questions: List[dict], valid_types: List[str]) -> N
         if "type" not in q and "question_type" not in q:
             raise ValueError(f"Invalid questions[{i}] {q}: missing required field 'type' or 'question_type'")
 
-        # Normalize to 'type' if 'question_type' was provided
         if "question_type" in q and "type" not in q:
             q["type"] = q["question_type"]
 
-        # Auto-generate ID if not provided
         if "id" not in q:
             base_id = _generate_id_from_question(q["question"])
             q_id = base_id
@@ -418,7 +411,6 @@ def validate_batch_questions(questions: List[dict], valid_types: List[str]) -> N
             q["id"] = q_id
         else:
             q_id = q["id"]
-            # Check for duplicate explicit IDs
             if q_id in seen_ids:
                 raise ValueError(
                     f"Invalid questions[{i}].id '{q_id}': duplicate question ID - all question IDs must be unique"
@@ -426,7 +418,6 @@ def validate_batch_questions(questions: List[dict], valid_types: List[str]) -> N
 
         seen_ids.add(q_id)
 
-        # Validate type
         q_type = q["type"]
         if q_type not in valid_types:
             raise ValueError(f"Invalid questions[{i}].type '{q_type}': must be one of {', '.join(valid_types)}")
@@ -438,7 +429,7 @@ def validate_batch_questions(questions: List[dict], valid_types: List[str]) -> N
                 )
 
 
-def handle_question_by_type(q_type: str, q_text: str, options: Optional[List[str]], console: Console, flush_fn) -> str:
+def handle_question_by_type(q_type: str, q_text: str, options: Optional[List[str]], console: Console) -> str:
     """Handle a question based on its type.
 
     Args:
@@ -446,7 +437,6 @@ def handle_question_by_type(q_type: str, q_text: str, options: Optional[List[str
         q_text: Question text
         options: Options for choice/approval questions (required for those types)
         console: Rich console for output
-        flush_fn: Function to flush input buffer
 
     Returns:
         User's response
@@ -455,13 +445,13 @@ def handle_question_by_type(q_type: str, q_text: str, options: Optional[List[str
         ValueError: If invalid question type or missing options
     """
     if q_type == "text":
-        return ask_text_question(q_text, console, flush_fn)
+        return ask_text_question(q_text, console)
     elif q_type == "yes_no":
-        return ask_yes_no_question(q_text, console, flush_fn)
+        return ask_yes_no_question(q_text, console)
     elif q_type in ("choice", "approval"):
         # Approval renders like a choice: the caller supplies Approve/Deny/[Always allow].
         if not options:
             raise ValueError(f"Options required for {q_type} type questions")
-        return ask_choice_question(q_text, options, console, flush_fn)
+        return ask_choice_question(q_text, options, console)
     else:
         raise ValueError(f"Invalid question type: {q_type}")

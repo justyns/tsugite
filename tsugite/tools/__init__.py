@@ -373,7 +373,6 @@ def expand_tool_specs(tool_specs: List[str], strict: bool = False) -> List[str]:
     # Apply exclusions
     result_with_exclusions = [tool for tool in expanded if tool not in excluded_tools]
 
-    # Return unique tools while preserving order
     seen = set()
     result = []
     for tool in result_with_exclusions:
@@ -469,10 +468,8 @@ def _ensure_tools_loaded():
     from . import time as time  # noqa: E402, F401
     from . import tool_access as tool_access  # noqa: E402, F401
 
-    # Load custom shell tools after built-in tools
     load_custom_shell_tools()
 
-    # Load plugin tools after custom shell tools
     from tsugite.plugins import (
         GROUP_PLUGINS,
         load_attachment_plugins,

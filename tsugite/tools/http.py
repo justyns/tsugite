@@ -86,11 +86,7 @@ def _refuse_denied_host(url: str) -> None:
         )
 
 
-def _refuse_denied_request(request: httpx.Request) -> None:
-    _refuse_denied_host(str(request.url))
-
-
-_REQUEST_HOOKS = {"request": [_refuse_denied_request, apply_egress_filter]}
+_REQUEST_HOOKS = {"request": [lambda request: _refuse_denied_host(str(request.url)), apply_egress_filter]}
 
 
 def _simple_request(

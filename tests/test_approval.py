@@ -115,15 +115,13 @@ class TestTerminalApprovalMapping:
 
         captured = {}
 
-        def fake_choice(question, options, console, flush_fn):
+        def fake_choice(question, options, console):
             captured["question"] = question
             captured["options"] = options
             return options[0]
 
         monkeypatch.setattr(interactive, "ask_choice_question", fake_choice)
-        result = interactive.handle_question_by_type(
-            "approval", "Fetch x?", ["Approve", "Deny"], console=None, flush_fn=lambda: None
-        )
+        result = interactive.handle_question_by_type("approval", "Fetch x?", ["Approve", "Deny"], console=None)
         assert captured["options"] == ["Approve", "Deny"]
         assert result == "Approve"
 
@@ -131,4 +129,4 @@ class TestTerminalApprovalMapping:
         import tsugite.tools.interactive as interactive
 
         with pytest.raises(ValueError):
-            interactive.handle_question_by_type("approval", "Fetch x?", None, console=None, flush_fn=lambda: None)
+            interactive.handle_question_by_type("approval", "Fetch x?", None, console=None)

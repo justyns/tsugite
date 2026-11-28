@@ -11,13 +11,6 @@ from ..renderer import format_prompt_ts, local_tz, parse_iso_utc
 from ..tools import tool
 
 
-def _format_lines(lines: list[str], start_line: int, line_numbers: bool) -> str:
-    """Join lines, optionally prefixing each with its 1-indexed line number."""
-    if line_numbers:
-        return "\n".join(f"{i + start_line}: {line}" for i, line in enumerate(lines))
-    return "\n".join(lines)
-
-
 def _format_mtime(file_path: Path, mtime: Optional[float] = None) -> str:
     """Render an mtime as `YYYY-MM-DD HH:MM TZ (N units ago)`.
 
@@ -140,7 +133,9 @@ def read_file(
 
         effective_end = min(end_line, total_lines) if end_line is not None else total_lines
         selected = lines[start_idx:effective_end]
-        body = _format_lines(selected, eff_start, line_numbers)
+        if line_numbers:
+            selected = [f"{i + eff_start}: {line}" for i, line in enumerate(selected)]
+        body = "\n".join(selected)
 
     if not with_metadata:
         return body
@@ -330,14 +325,9 @@ def get_file_info(path: str) -> Dict[str, Any]:
     return info
 
 
-def _detect_line_ending(content: str) -> str:
-    """Detect line ending style in content."""
-    return "\r\n" if "\r\n" in content else "\n"
-
-
 def _preserve_line_ending(original_content: str, modified_content: str) -> str:
     """Preserve original line endings in modified content."""
-    original_ending = _detect_line_ending(original_content)
+    original_ending = "\r\n" if "\r\n" in original_content else "\n"
     if original_ending == "\r\n" and "\r\n" not in modified_content:
         return modified_content.replace("\n", "\r\n")
     if original_ending == "\n" and "\r\n" in modified_content:
