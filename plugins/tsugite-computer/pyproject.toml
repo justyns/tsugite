@@ -1,10 +1,10 @@
 [project]
 name = "tsugite-computer"
-version = "0.27.1"
+version = "0.30.0"
 description = "Tsugite plugin: computer use tools that drive a virtual Linux desktop in a container"
 authors = [{ name = "Justyn Shull" }]
 requires-python = ">=3.11"
-dependencies = ["tsugite-cli==0.27.1"]
+dependencies = ["tsugite-cli==0.30.0"]
 
 [project.entry-points."tsugite.plugins"]
 computer = "tsugite_computer"
