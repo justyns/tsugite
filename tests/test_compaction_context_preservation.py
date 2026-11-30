@@ -290,3 +290,43 @@ async def test_compact_session_restores_even_on_summarize_failure(workspace_dir,
 
     assert store.get_context_limit() == initial_limit
     assert agent_config.context_limit == initial_limit
+
+
+class _OneShotProvider:
+    cacheable = False
+
+    def __init__(self, fail=False):
+        self.fail = fail
+        self.stopped = False
+
+    async def acompletion(self, messages, model):
+        if self.fail:
+            raise ValueError("boom")
+        return SimpleNamespace(content="ok", usage=None, cost=None)
+
+    async def stop(self):
+        self.stopped = True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fail", [False, True])
+async def test_llm_complete_stops_non_cacheable_provider(fail):
+    provider = _OneShotProvider(fail=fail)
+    with patch("tsugite.models.get_provider_and_model", return_value=("claude_code", provider, "haiku")):
+        if fail:
+            with pytest.raises(RuntimeError):
+                await _llm_complete("system", "user", "claude_code:haiku")
+        else:
+            assert await _llm_complete("system", "user", "claude_code:haiku") == "ok"
+
+    assert provider.stopped
+
+
+@pytest.mark.asyncio
+async def test_llm_complete_keeps_cacheable_provider_running():
+    provider = _OneShotProvider()
+    provider.cacheable = True
+    with patch("tsugite.models.get_provider_and_model", return_value=("codex", provider, "m")):
+        await _llm_complete("system", "user", "codex:m")
+
+    assert not provider.stopped

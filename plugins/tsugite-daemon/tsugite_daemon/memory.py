@@ -243,6 +243,7 @@ async def _llm_complete(system_prompt: str, user_content: str, model: str) -> st
     """Send a system+user message pair to the LLM and return the response text."""
     from tsugite.models import get_provider_and_model
 
+    provider = None
     try:
         _, provider, model_id = get_provider_and_model(model)
         messages = [
@@ -270,6 +271,10 @@ async def _llm_complete(system_prompt: str, user_content: str, model: str) -> st
                 acc["cost"] = (acc["cost"] or 0.0) + response.cost
     except Exception as e:
         raise RuntimeError(f"LLM call failed ({model}): {e}") from e
+    finally:
+        # Non-cacheable providers (claude_code) are fresh per call and own a CLI subprocess.
+        if provider is not None and not getattr(provider, "cacheable", True):
+            await provider.stop()
 
     if not content:
         raise RuntimeError(f"LLM returned empty response ({model})")
