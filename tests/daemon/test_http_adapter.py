@@ -920,6 +920,13 @@ class TestChatClientSource:
         assert handle.call_args.kwargs["channel_context"].source == source
 
 
+@pytest.mark.parametrize("source,expected", [("http", True), ("desktop", True), ("scheduler", False)])
+def test_run_is_interactive_by_session_source(source, expected):
+    from tsugite.agent_runner.runner import _run_is_interactive
+
+    assert _run_is_interactive({"source": source}) is expected
+
+
 class TestUnloadSkillEndpoint:
     """POST /api/chat/unload-skill suppresses a skill for the session."""
 

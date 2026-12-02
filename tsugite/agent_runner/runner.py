@@ -300,7 +300,7 @@ def execute_tool_directives(
 
 
 # Daemon chat sources with a person at the other end; any other source counts as background.
-INTERACTIVE_SOURCES = frozenset({"http", "discord"})
+INTERACTIVE_SOURCES = frozenset({"http", "discord", "desktop"})
 
 
 def _run_is_interactive(channel_metadata: Optional[Dict[str, Any]]) -> bool:
