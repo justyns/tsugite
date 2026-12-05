@@ -318,7 +318,4 @@ class RecordStore:
             self._storage.replace_all({r.id: asdict(r) for r in self._records.values()})
 
 
-# Deprecated alias - external plugins may still import the old name.
-JsonRecordStore = RecordStore
-
-__all__ = ["RecordStore", "JsonRecordStore", "SqliteCollectionStorage", "load_legacy_json_entries", "now_iso"]
+__all__ = ["RecordStore", "SqliteCollectionStorage", "load_legacy_json_entries", "now_iso"]
