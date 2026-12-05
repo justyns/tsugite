@@ -403,7 +403,7 @@ async def test_steps_never_resume_a_provider_session(tmp_path, monkeypatch):
     resume_args = []
 
     async def fake_agent_run(self, task, return_full_result=False, stream=False):
-        resume_args.append(self._resume_session)
+        resume_args.append(self._provider_context["resume_session"])
         return "done"
 
     monkeypatch.setattr("tsugite.core.agent.TsugiteAgent.run", fake_agent_run)

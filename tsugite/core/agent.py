@@ -448,8 +448,6 @@ class TsugiteAgent:
         self._pre_llm_call = pre_llm_call
         self.expects_action = expects_action
         self.ended_no_action = False
-        self._resume_session = resume_session
-        self._resume_after_compaction = resume_after_compaction
 
         self.total_cost = 0.0
         # Distinguishes "provider reported $0" (subscription models) from "no
