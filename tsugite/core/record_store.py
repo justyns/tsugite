@@ -92,7 +92,8 @@ class SqliteCollectionStorage:
         becomes durable; the legacy file is left untouched as a backup.
         """
         entries = self.load_all()
-        if entries or self._is_migrated():
+        migrated = self._conn.execute('SELECT 1 FROM "_migrated" WHERE collection = ?', (self._collection,)).fetchone()
+        if entries or migrated is not None:
             self._mark_migrated()  # stamp dbs created before the marker existed
             return entries, False
         entries = load_legacy_json_entries(legacy_path, collection_key)
@@ -105,10 +106,6 @@ class SqliteCollectionStorage:
             )
         self._mark_migrated()
         return entries, bool(entries)
-
-    def _is_migrated(self) -> bool:
-        row = self._conn.execute('SELECT 1 FROM "_migrated" WHERE collection = ?', (self._collection,)).fetchone()
-        return row is not None
 
     def _mark_migrated(self) -> None:
         self._conn.execute(

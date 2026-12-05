@@ -547,12 +547,6 @@ class LocalExecutor:
             return None
         return "expr" if isinstance(tree.body[-1], ast.Expr) else "statement"
 
-    def _format_value(self, value: Any) -> str:
-        """Format a value for display: pprint for containers, repr for everything else."""
-        if isinstance(value, (dict, list, tuple, set)):
-            return pprint.pformat(value, width=PPRINT_WIDTH, compact=False)
-        return repr(value)
-
     def _workspace_chdir_target(self) -> Optional[Path]:
         """Target for the per-execute chdir, or None if CWD already matches (or no workspace)."""
         target = self._chdir_target_resolved
@@ -623,7 +617,10 @@ class LocalExecutor:
                     result = eval(last_expr, self.namespace)
 
                     if result is not None:
-                        formatted = self._format_value(result)
+                        if isinstance(result, (dict, list, tuple, set)):
+                            formatted = pprint.pformat(result, width=PPRINT_WIDTH, compact=False)
+                        else:
+                            formatted = repr(result)
                         print(formatted)
                 else:
                     exec(code, self.namespace)

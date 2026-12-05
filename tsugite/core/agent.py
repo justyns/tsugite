@@ -149,12 +149,6 @@ def _find_python_blocks(cleaned: str) -> List[tuple[int, int]]:
         search_pos = close_at + len(_CLOSE_FENCE)
 
 
-def _has_bare_python_fence(cleaned: str) -> bool:
-    """True if the text contains a start-of-line bare ```python block (info string
-    exactly "python", not ```python-exec)."""
-    return _BARE_PYTHON_FENCE.search(cleaned) is not None
-
-
 # Tool-call envelopes a model may emit as text instead of a ```python-exec
 # block, including that block written as a `<python-exec>` element. Nothing
 # here executes them, so such a reply did no work. An envelope carries
@@ -175,11 +169,6 @@ _EMPTY_ENVELOPE_PREFIX = re.compile(
 
 # Fenced blocks and inline spans - markup quoted as code is shown, not issued.
 _CODE_MARKUP = re.compile(r"^```.*?^```|`[^`\n]+`", re.MULTILINE | re.DOTALL)
-
-
-def _has_tool_call_markup(content: str) -> bool:
-    """True if the text contains a tool-call envelope outside of code."""
-    return bool(content) and _TOOL_CALL_MARKUP.search(_CODE_MARKUP.sub("", content)) is not None
 
 
 # A single response holding this many characters of one whitespace run, or of one
@@ -651,7 +640,10 @@ class TsugiteAgent:
                     # it wasn't executed. Nudge it toward the exec fence for next turn.
                     if turn.has_bare_python:
                         trailing_notice += _build_bare_python_notice_xml()
-                    unexecuted_tool_call = _has_tool_call_markup(last_response_text)
+                    unexecuted_tool_call = (
+                        bool(last_response_text)
+                        and _TOOL_CALL_MARKUP.search(_CODE_MARKUP.sub("", last_response_text)) is not None
+                    )
                     if unexecuted_tool_call:
                         trailing_notice += _build_unexecuted_tool_call_notice_xml()
                     missing_fence = (
@@ -1637,7 +1629,7 @@ def parse_response_text(content: str) -> ParsedResponse:
         code=code,
         content_blocks=content_blocks,
         num_code_blocks=num_code_blocks,
-        has_bare_python=_has_bare_python_fence(cleaned),
+        has_bare_python=_BARE_PYTHON_FENCE.search(cleaned) is not None,
         tail=tail,
     )
 
