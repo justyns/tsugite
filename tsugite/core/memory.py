@@ -11,7 +11,6 @@ from typing import Dict, List, Optional
 class StepResult:
     """Result from a single agent step."""
 
-    step_number: int
     thought: str
     code: str
     output: str
@@ -57,7 +56,6 @@ class AgentMemory:
     ) -> None:
         """Add a step to history."""
         step = StepResult(
-            step_number=len(self.steps) + 1,
             thought=thought,
             code=code,
             output=output,

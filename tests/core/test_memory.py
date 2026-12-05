@@ -24,7 +24,6 @@ def test_add_step():
 
     assert len(memory.steps) == 1
     step = memory.steps[0]
-    assert step.step_number == 1
     assert step.thought == "I'll calculate this"
     assert step.code == "result = 5 + 3"
     assert step.output == "8"
@@ -39,9 +38,6 @@ def test_add_multiple_steps():
     memory.add_step("Third thought", "code3", "output3")
 
     assert len(memory.steps) == 3
-    assert memory.steps[0].step_number == 1
-    assert memory.steps[1].step_number == 2
-    assert memory.steps[2].step_number == 3
 
 
 def test_add_reasoning():

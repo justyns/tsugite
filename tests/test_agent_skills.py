@@ -734,7 +734,6 @@ class TestSystemPromptWithSkills:
         )
 
         step = StepResult(
-            step_number=1,
             thought="thinking",
             code="load_skill('foo')",
             output="ok",
