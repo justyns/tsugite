@@ -644,9 +644,12 @@ class LocalExecutor:
         if isinstance(rebound, dict) and rebound is not self._state:
             self._state = rebound
 
-        variables_set = self._get_new_variables(namespace_before)
+        new_vars = set(self.namespace.keys()) - namespace_before
+        variables_set = _summarize_mapping(
+            (name, self.namespace[name]) for name in new_vars if not name.startswith("_")
+        )
         exec_error = self._name_origins.record(exec_error, variables_set)
-        state_keys = self._summarize_state_keys()
+        state_keys = _summarize_mapping(self._state.items())
         save_error = self._save_state()
 
         error_msg = exec_error
@@ -675,13 +678,6 @@ class LocalExecutor:
             unloaded_skills=list(self._unloaded_skills_for_turn),
             last_statement_type=self._classify_last_statement(code),
         )
-
-    def _get_new_variables(self, namespace_before: set) -> Dict[str, str]:
-        new_vars = set(self.namespace.keys()) - namespace_before
-        return _summarize_mapping((name, self.namespace[name]) for name in new_vars if not name.startswith("_"))
-
-    def _summarize_state_keys(self) -> Dict[str, str]:
-        return _summarize_mapping(self._state.items())
 
     def _save_state(self) -> Optional[str]:
         """Persist session state. Returns an error message string on failure, else None."""
