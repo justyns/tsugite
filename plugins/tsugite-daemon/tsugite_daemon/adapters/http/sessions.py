@@ -209,9 +209,6 @@ class SessionsMixin:
 
         return JSONResponse(self._session_settings_payload(adapter, session_id))
 
-    def _session_detail(self, session_id: str) -> dict:
-        return self.session_runner.store.session_detail(session_id)
-
     async def _api_list_sessions(self, request: Request) -> JSONResponse:
         if err := self._require_auth_and_sessions(request):
             return err
@@ -333,7 +330,7 @@ class SessionsMixin:
             return err
         session_id = request.path_params["session_id"]
         try:
-            return JSONResponse(self._session_detail(session_id))
+            return JSONResponse(self.session_runner.store.session_detail(session_id))
         except ValueError as e:
             return JSONResponse({"error": str(e)}, status_code=404)
 

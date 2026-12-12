@@ -250,7 +250,9 @@ class HTTPInteractionBackend:
         if options:
             payload["options"] = options
         _PENDING_ASKS[ask_id] = self
-        self._open_attention(ask_id, question_type)
+        if self._session_runner and self._session_id:
+            kind = "needs_approval" if question_type == "approval" else "needs_answer"
+            self._session_runner.open_attention(self._session_id, source=SOURCE_ASK, ref_id=ask_id, kind=kind)
         try:
             self._progress._emit("ask_user", payload)
             if not self._event.wait(timeout=self.TIMEOUT):
@@ -259,16 +261,8 @@ class HTTPInteractionBackend:
             return self._response or ""
         finally:
             _PENDING_ASKS.pop(ask_id, None)
-            self._clear_attention(ask_id)
-
-    def _open_attention(self, ask_id: str, question_type: str) -> None:
-        if self._session_runner and self._session_id:
-            kind = "needs_approval" if question_type == "approval" else "needs_answer"
-            self._session_runner.open_attention(self._session_id, source=SOURCE_ASK, ref_id=ask_id, kind=kind)
-
-    def _clear_attention(self, ask_id: str) -> None:
-        if self._session_runner:
-            self._session_runner.clear_attention_ref(SOURCE_ASK, ask_id)
+            if self._session_runner:
+                self._session_runner.clear_attention_ref(SOURCE_ASK, ask_id)
 
     def submit_response(self, response: str) -> None:
         self._response = response
