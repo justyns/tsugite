@@ -151,7 +151,7 @@ class _FakeProvider:
         self.calls: list[str] = []
 
     async def list_models(self) -> list[str]:
-        return ["gpt-4.1", "gpt-4.1-nano"]
+        return ["gpt-4.1", "gpt-4.1-mini"]
 
     async def acompletion(self, messages, model, stream=False, **kwargs):
         self.calls.append(model)
@@ -163,8 +163,8 @@ class _FakeProvider:
 def test_test_runs_a_request_with_the_cheapest_listed_model(client):
     fake = _cache["openai"] = _FakeProvider()
     resp = client.post("/api/providers/openai/test", json={})
-    assert resp.json() == {"ok": True, "model": "gpt-4.1-nano", "reply": "OK"}
-    assert fake.calls == ["gpt-4.1-nano"]
+    assert resp.json() == {"ok": True, "model": "gpt-4.1-mini", "reply": "OK"}
+    assert fake.calls == ["gpt-4.1-mini"]
 
 
 def test_test_falls_back_to_registered_models_when_the_listing_is_empty(client, monkeypatch):
@@ -179,7 +179,7 @@ def test_test_returns_the_error_text(client):
     _cache["openai"] = _FakeProvider(error=RuntimeError("401 invalid api key"))
     resp = client.post("/api/providers/openai/test", json={})
     assert resp.status_code == 200
-    assert resp.json() == {"ok": False, "model": "gpt-4.1-nano", "error": "401 invalid api key"}
+    assert resp.json() == {"ok": False, "model": "gpt-4.1-mini", "error": "401 invalid api key"}
 
 
 def test_test_returns_the_error_when_the_model_listing_fails(client):

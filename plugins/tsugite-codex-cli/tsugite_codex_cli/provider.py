@@ -39,12 +39,14 @@ def _codex_model_info(max_input_tokens: int, effort_levels: list[str]) -> ModelI
 # fmt: off
 _CODEX_CLI_MODELS: dict[str, ModelInfo] = {
     "codex_cli/gpt-5.6-luna": _codex_model_info(272_000, ["low", "medium", "high", "xhigh", "max"]),
-    "codex_cli/gpt-5.6-sol": _codex_model_info(272_000, ["low", "medium", "high", "xhigh", "max", "ultra"]),
-    "codex_cli/gpt-5.6-terra": _codex_model_info(272_000, ["low", "medium", "high", "xhigh", "max", "ultra"]),
     "codex_cli/gpt-6-astra": _codex_model_info(272_000, ["low", "medium", "high", "xhigh", "max", "ultra"]),
     "codex_cli/gpt-6-luna": _codex_model_info(272_000, ["low", "medium", "high", "xhigh", "max"]),
     "codex_cli/gpt-6-sol": _codex_model_info(272_000, ["low", "medium", "high", "xhigh", "max", "ultra"]),
     "codex_cli/gpt-6.1-sol": _codex_model_info(500_000, ["low", "medium", "high", "xhigh", "max", "ultra"]),
+    "codex_cli/gpt-6.1-terra": _codex_model_info(500_000, ["low", "medium", "high", "xhigh", "max", "ultra"]),
+    "codex_cli/gpt-6.2-astra": _codex_model_info(272_000, ["low", "medium", "high", "xhigh", "max", "ultra"]),
+    "codex_cli/gpt-6.2-sol": _codex_model_info(500_000, ["low", "medium", "high", "xhigh", "max", "ultra"]),
+    "codex_cli/gpt-6.3-astra": _codex_model_info(272_000, ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"]),
 }
 # fmt: on
 # --- END GENERATED MODELS (codex_cli) --- #

@@ -243,7 +243,7 @@ class TestTheTurnEnding:
         (uploads / "notes.txt").write_text("the disk is full")
         sid = _busy_session(adapter)
         # /api/chat validates reasoning_effort against the daemon default model.
-        adapter.runtime.model = "openai:o3-mini"
+        adapter.runtime.model = "openai:gpt-5.1"
 
         resp = await client.post(
             "/api/chat",

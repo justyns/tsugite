@@ -387,7 +387,7 @@ class TestEffortLevelsEndpoint:
         # Agent default supports xhigh; the session overrides to a model that does not.
         mock_adapter.runtime.model = "claude_code:opus"
         session = mock_adapter.session_store.get_or_create_interactive("user-eff")
-        mock_adapter.session_store.set_model_override(session.id, "openai:o3")
+        mock_adapter.session_store.set_model_override(session.id, "openai:gpt-5.1")
 
         resp = client.get(
             f"/api/chat/effort-levels?session_id={session.id}",
@@ -395,8 +395,8 @@ class TestEffortLevelsEndpoint:
         )
         assert resp.status_code == 200
         data = resp.json()
-        assert data["model"] == "openai:o3"
-        assert data["supported_effort_levels"] == ["low", "medium", "high"]
+        assert data["model"] == "openai:gpt-5.1"
+        assert data["supported_effort_levels"] == ["none", "low", "medium", "high"]
 
     def test_without_override_falls_back_to_agent_default(self, client, mock_adapter, test_token):
         mock_adapter.runtime.model = "claude_code:opus"
@@ -514,7 +514,7 @@ class TestSessionSettingsEndpoint:
     def test_patch_effort_validates_against_model_override(self, client, mock_adapter, test_token):
         # Agent default lacks xhigh; the session overrides to a model that has it.
         # The effort PATCH must validate against the override, not the agent default.
-        mock_adapter.runtime.model = "openai:o3"
+        mock_adapter.runtime.model = "openai:gpt-5.1"
         session = mock_adapter.session_store.get_or_create_interactive("user-eff-patch")
         mock_adapter.session_store.set_model_override(session.id, "claude_code:opus")
 
@@ -863,8 +863,8 @@ class TestChatReasoningEffortOverride:
         assert cc.metadata["reasoning_effort_override"] == "xhigh"
 
     def test_effort_validates_against_session_model_override(self, client, mock_adapter, test_token):
-        # openai:o3 has no xhigh level, claude_code:opus does.
-        mock_adapter.runtime.model = "openai:o3"
+        # openai:gpt-5.1 has no xhigh level, claude_code:opus does.
+        mock_adapter.runtime.model = "openai:gpt-5.1"
         session = mock_adapter.session_store.get_or_create_interactive("user-eff-chat")
         mock_adapter.session_store.set_model_override(session.id, "claude_code:opus")
 
@@ -876,7 +876,7 @@ class TestChatReasoningEffortOverride:
     def test_effort_unsupported_by_session_model_returns_400(self, client, mock_adapter, test_token):
         mock_adapter.runtime.model = "claude_code:opus"
         session = mock_adapter.session_store.get_or_create_interactive("user-eff-chat-rev")
-        mock_adapter.session_store.set_model_override(session.id, "openai:o3")
+        mock_adapter.session_store.set_model_override(session.id, "openai:gpt-5.1")
 
         resp = client.post(
             "/api/chat",

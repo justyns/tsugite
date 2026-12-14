@@ -25,8 +25,6 @@ _ACP_MODELS: dict[str, ModelInfo] = {
     "acp/claude-opus-4-8": ModelInfo(max_input_tokens=1_000_000, supports_vision=True, supported_effort_levels=_ACP_EFFORT_LEVELS),
     "acp/claude-opus-5": ModelInfo(max_input_tokens=1_000_000, supports_vision=True, supported_effort_levels=_ACP_EFFORT_LEVELS),
     "acp/claude-opus-5-5": ModelInfo(max_input_tokens=1_000_000, supports_vision=True, supported_effort_levels=_ACP_EFFORT_LEVELS),
-    "acp/claude-sonnet-4-5": ModelInfo(max_input_tokens=200_000, supports_vision=True, supported_effort_levels=_ACP_EFFORT_LEVELS),
-    "acp/claude-sonnet-4-5-20250929": ModelInfo(max_input_tokens=200_000, supports_vision=True, supported_effort_levels=_ACP_EFFORT_LEVELS),
     "acp/claude-sonnet-4-6": ModelInfo(max_input_tokens=1_000_000, supports_vision=True, supported_effort_levels=_ACP_EFFORT_LEVELS),
     "acp/claude-sonnet-5": ModelInfo(max_input_tokens=1_000_000, supports_vision=True, supported_effort_levels=_ACP_EFFORT_LEVELS),
     "acp/claude-sonnet-5-5": ModelInfo(max_input_tokens=1_000_000, supports_vision=True, supported_effort_levels=_ACP_EFFORT_LEVELS),

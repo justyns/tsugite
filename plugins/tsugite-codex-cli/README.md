@@ -44,13 +44,14 @@ Override the location with `CODEX_HOME=/some/other/dir`.
 Pick the provider via the model string:
 
 ```bash
-uv run tsu run examples/simple_variable_injection.md "say hi" --model codex_cli:gpt-5.6-sol
+uv run tsu run examples/simple_variable_injection.md "say hi" --model codex_cli:gpt-6.2-sol
 ```
 
-Available models: `codex_cli:gpt-5.6-sol`, `codex_cli:gpt-5.6-terra`,
-`codex_cli:gpt-5.6-luna`, `codex_cli:gpt-6-sol`, `codex_cli:gpt-6-luna`,
-`codex_cli:gpt-6-astra`, and `codex_cli:gpt-6.1-sol`. All accept a `max`
-reasoning effort, and the sol, terra and astra models also accept `ultra`. Use `provider.list_models()` to discover what
+Available models: `codex_cli:gpt-5.6-luna`, `codex_cli:gpt-6-sol`,
+`codex_cli:gpt-6-luna`, `codex_cli:gpt-6-astra`, `codex_cli:gpt-6.1-sol`,
+`codex_cli:gpt-6.1-terra`, `codex_cli:gpt-6.2-sol`, `codex_cli:gpt-6.2-astra`
+and `codex_cli:gpt-6.3-astra`. All accept a `max` reasoning effort, the sol,
+terra and astra models also accept `ultra`, and gpt-6.3-astra adds `persistent`. Use `provider.list_models()` to discover what
 your ChatGPT plan currently exposes; the plugin queries the Codex `/models`
 endpoint and falls back to the list above if that call fails.
 
