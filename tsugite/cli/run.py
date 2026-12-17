@@ -403,6 +403,12 @@ def run(
         stderr_console.print(f"[cyan]Continuing latest conversation: {latest_conversation_id}[/cyan]")
         history_opts.continue_id = latest_conversation_id
     elif history_opts.continue_id:
+        if continue_conversation:
+            from tsugite.history import get_history_backend
+
+            if not get_history_backend().exists(history_opts.continue_id):
+                stderr_console.print(f"[red]Conversation not found: {history_opts.continue_id}[/red]")
+                raise typer.Exit(1)
         stderr_console.print(f"[cyan]Continuing conversation: {history_opts.continue_id}[/cyan]")
 
     # Parse CLI arguments into agents and prompt (allow empty agents when continuing)
