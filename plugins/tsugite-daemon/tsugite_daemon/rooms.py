@@ -148,6 +148,9 @@ class Rooms:
         notify_when: Sequence[str] | str = NOTIFY_EVENTS,
     ) -> Room:
         """Open a room led by the existing `lead_session_id`, or by a new session of `lead_agent_id` (default: the default agent) that starts on `brief` when one is given."""
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("title is required")
+        title = title.strip()
         if lead_session_id:
             lead_agent_id = self._store.get_session(lead_session_id).agent_id
         lead_agent_id = self._store.agents.effective_id(lead_agent_id)

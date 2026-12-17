@@ -68,9 +68,6 @@ class RoomsMixin:
         if err := self._require_auth_and_sessions(request):
             return err
         body = await self._optional_json_body(request)
-        title = body.get("title")
-        if not isinstance(title, str) or not title.strip():
-            return JSONResponse({"error": "title is required"}, status_code=400)
         max_rounds = body.get("max_rounds", DEFAULT_MAX_ROUNDS)
         if err := _max_rounds_error(max_rounds):
             return err
@@ -79,7 +76,7 @@ class RoomsMixin:
             return err
         return self._room_response(
             lambda: self.session_runner.rooms.create(
-                title.strip(),
+                body.get("title"),
                 user_id=self.adapter.resolve_http_user(body.get("user_id", "web-anonymous")),
                 lead_agent_id=body.get("lead_agent_id"),
                 max_rounds=max_rounds,

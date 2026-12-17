@@ -1261,6 +1261,11 @@ class TestRoomOpenFreshLead:
         await _settle(rooms, result["id"])
         assert [p.agent_id for p in store.rooms.get(result["id"]).participants] == ["research"]
 
+    @pytest.mark.parametrize("title", ["", "   "])
+    def test_blank_title_is_rejected(self, title, store, adapter, opener):
+        with pytest.raises(ValueError, match="title is required"):
+            sessions_tools.room_open(title, lead_self=True)
+
     def test_a_fresh_lead_needs_a_brief(self):
         with pytest.raises(ValueError, match="brief"):
             sessions_tools.room_open("PROJ-7")
