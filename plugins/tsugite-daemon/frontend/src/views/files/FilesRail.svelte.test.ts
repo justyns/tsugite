@@ -181,3 +181,22 @@ test('right-click Copy reference copies a file reference', async () => {
   await page.getByRole('menuitem', { name: 'Copy reference' }).click();
   expect(copyReference).toHaveBeenCalledWith('file', 'index.md');
 });
+
+test('creating a note at an existing path is refused without writing', async () => {
+  const put = vi.spyOn(WORKSPACE.api, 'put');
+  const { toasts } = await import('$lib/components/feedback/toast-store.svelte');
+  const push = vi.spyOn(toasts, 'push');
+  await mountRail();
+  await expect.element(page.getByTestId('file-node-index.md')).toBeInTheDocument();
+
+  await page.getByRole('button', { name: 'New note' }).click();
+  await page.getByRole('textbox', { name: 'Note name' }).fill('index.md');
+  await page.getByRole('button', { name: 'Create' }).click();
+
+  await vi.waitFor(() =>
+    expect(push).toHaveBeenCalledWith('err', 'Could not create note', {
+      body: 'index.md already exists',
+    }),
+  );
+  expect(put).not.toHaveBeenCalled();
+});

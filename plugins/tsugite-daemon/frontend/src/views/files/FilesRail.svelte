@@ -177,6 +177,10 @@
     event?.preventDefault();
     const path = newNotePath;
     if (!path) return;
+    if (ws?.entries.some((e) => e.path === path)) {
+      toasts.push('err', 'Could not create note', { body: `${path} already exists` });
+      return;
+    }
     const title = path
       .split('/')
       .pop()!
