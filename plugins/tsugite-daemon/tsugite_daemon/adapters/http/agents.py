@@ -652,18 +652,17 @@ class AgentsMixin:
             adapter._broadcast_compaction("compaction_finished", old_conv_id)
 
         self.event_bus.emit("agent_status", {})
-        if new_session is None and not retain_recent:
-            return JSONResponse({"error": "nothing to summarize"}, status_code=409)
-        if new_session:
-            self.event_bus.emit(
-                "session_update",
-                {"action": "compacted", "id": old_conv_id, "successor_id": new_session.id},
-            )
+        if new_session is None:
+            return JSONResponse({"error": "nothing to compact"}, status_code=409)
+        self.event_bus.emit(
+            "session_update",
+            {"action": "compacted", "id": old_conv_id, "successor_id": new_session.id},
+        )
         return JSONResponse(
             {
                 "status": "compacted",
                 "old_conversation_id": old_conv_id,
-                "new_conversation_id": new_session.id if new_session else old_conv_id,
+                "new_conversation_id": new_session.id,
             }
         )
 

@@ -13,7 +13,7 @@ instructions affordance.
 """
 
 import json
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from starlette.testclient import TestClient
@@ -268,6 +268,7 @@ class TestCompactRouteRoutesBySessionId:
 
         async def fake_compact(session_id, instructions=None, reason=None, progress_callback=None, **kwargs):
             captured["session_id"] = session_id
+            return MagicMock(id="successor")
 
         with patch.object(adapter, "_compact_session", new=AsyncMock(side_effect=fake_compact)):
             resp = client.post(
@@ -292,6 +293,7 @@ class TestCompactRouteRoutesBySessionId:
 
         async def fake_compact(session_id, instructions=None, reason=None, progress_callback=None, **kwargs):
             captured["session_id"] = session_id
+            return MagicMock(id="successor")
 
         with patch.object(adapter, "_compact_session", new=AsyncMock(side_effect=fake_compact)):
             resp = client.post(
@@ -366,8 +368,9 @@ class TestSummarizeIntoNewChat:
 
         resp = self._compact(client, admin_token, {"user_id": user_id, "session_id": old_id}, summarized_with)
 
-        assert resp.status_code == 200, resp.text
-        assert resp.json()["new_conversation_id"] == old_id
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["error"] == "nothing to compact"
+        assert adapter.session_store.get_session(old_id).superseded_by is None
         assert summarized_with == []
 
     def test_chat_without_user_input_is_not_rotated(self, client, adapter, admin_token, history_dir):
