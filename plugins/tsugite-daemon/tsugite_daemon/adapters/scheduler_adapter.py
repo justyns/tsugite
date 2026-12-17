@@ -413,7 +413,7 @@ class SchedulerAdapter:
             output = (proc.stderr or proc.stdout or "")[:2000]
             failure = f"Script exited with code {proc.returncode}: {output}"
             await self._record_script_output(entry, conv_id, failure)
-            self._update_run_session(conv_id, entry, status=SessionStatus.FAILED.value, error=output)
+            self._update_run_session(conv_id, entry, status=SessionStatus.FAILED.value, error=failure)
             raise RuntimeError(failure)
 
         result = proc.stdout[:_MAX_RESULT_CHARS]

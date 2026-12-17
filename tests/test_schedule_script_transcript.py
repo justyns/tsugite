@@ -81,6 +81,7 @@ async def test_a_failed_script_run_records_its_stderr_and_exit_code(tmp_path, hi
 
     session = _run_session(store)
     assert session.status == SessionStatus.FAILED.value
+    assert session.error == "Script exited with code 3: disk full\n"
     deliveries = _deliveries(store, session.id)
     assert len(deliveries) == 1
     assert "disk full" in deliveries[0]["message"]
