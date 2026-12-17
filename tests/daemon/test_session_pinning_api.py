@@ -269,6 +269,14 @@ class TestListSessionsExposesNewFields:
         match = next(r for r in resp.json()["sessions"] if r["id"] == sid)
         assert match["unread"] is False
 
+    def test_unread_false_after_completing(self, client, test_token, session_store):
+        sid = _create_session(session_store, title="t", suffix="1")
+        resp = client.patch(f"/api/sessions/{sid}", json={"status": "completed"}, headers=auth(test_token))
+        assert resp.status_code == 200
+        resp = client.get("/api/chat/sessions", headers=auth(test_token))
+        match = next(r for r in resp.json()["sessions"] if r["id"] == sid)
+        assert match["unread"] is False
+
     def test_superseded_filtered_by_default(self, client, test_token, session_store):
         sid = _create_session(session_store, title="t", suffix="1")
         new = session_store.compact_session(sid)
