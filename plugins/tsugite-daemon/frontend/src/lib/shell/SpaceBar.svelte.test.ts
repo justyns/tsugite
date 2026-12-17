@@ -172,3 +172,20 @@ test('dropping a chip back on itself reorders nothing', async () => {
   dragChip(chips[1]!, chips[1]!, 'left');
   expect(onReorder).not.toHaveBeenCalled();
 });
+
+test('scrolls the active space into view when it is past the strip edge', async () => {
+  const many = Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, name: `Space ${i + 1}` }));
+  const screen = await render(SpaceBar, props({ spaces: many.slice(0, 7), activeId: 's0' }), {
+    baseElement: document.body,
+  });
+  const bar = screen.container.querySelector<HTMLElement>('.spacebar')!;
+  bar.style.width = '200px';
+  await screen.rerender(props({ spaces: many, activeId: 's7' }));
+  const chip = page.getByRole('button', { name: 'Space 8', exact: true }).element();
+  await vi.waitFor(() => {
+    const b = bar.getBoundingClientRect();
+    const c = chip.getBoundingClientRect();
+    expect(c.left).toBeGreaterThanOrEqual(b.left);
+    expect(c.right).toBeLessThanOrEqual(b.right);
+  });
+});

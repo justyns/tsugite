@@ -53,6 +53,14 @@
     if (move) onReorder(move.id, move.insertAt);
   }
 
+  let bar: HTMLElement;
+
+  // A new or switched-to chip can sit past the strip's edge.
+  $effect(() => {
+    void [spaces.length, activeId];
+    bar.querySelector('.is-active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  });
+
   const closable = $derived(spaces.length > 1);
 
   let editingId = $state<string | null>(null);
@@ -102,7 +110,13 @@
   });
 </script>
 
-<div class="spacebar" role="group" aria-label="Spaces" data-testid={TESTID.spaceBar}>
+<div
+  class="spacebar"
+  bind:this={bar}
+  role="group"
+  aria-label="Spaces"
+  data-testid={TESTID.spaceBar}
+>
   {#each spaces as space, i (space.id)}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <span
