@@ -11,7 +11,7 @@ export interface Schedule {
   id: string;
   agent: string;
   prompt: string;
-  schedule_type: 'cron' | 'once';
+  schedule_type: 'cron' | 'once' | 'manual';
   cron_expr: string | null;
   run_at: string | null;
   enabled: boolean;

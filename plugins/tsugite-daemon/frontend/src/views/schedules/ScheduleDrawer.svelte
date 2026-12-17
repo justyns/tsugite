@@ -95,7 +95,7 @@
     return {
       id: s.id,
       execution_type: s.execution_type,
-      schedule_type: s.schedule_type === 'once' ? 'once' : 'cron',
+      schedule_type: s.schedule_type,
       cron_expr: s.cron_expr ?? '',
       run_at: toLocalInput(s.run_at),
       prompt: s.prompt ?? '',
@@ -198,7 +198,7 @@
           execution_type: form.execution_type as Schedule['execution_type'],
         };
         if (form.schedule_type === 'cron') fields.cron_expr = form.cron_expr.trim();
-        else fields.run_at = fromLocalInput(form.run_at);
+        else if (form.schedule_type === 'once') fields.run_at = fromLocalInput(form.run_at);
         if (form.execution_type === 'script') fields.command = form.command.trim();
         await schedules.update(schedule.id, fields);
         toasts.push('ok', 'Schedule saved', { body: `${form.id} · next run recalculated` });
@@ -218,7 +218,8 @@
           enabled,
         };
         if (form.schedule_type === 'cron') body.cron_expr = form.cron_expr.trim();
-        else body.run_at = fromLocalInput(form.run_at) ?? undefined;
+        else if (form.schedule_type === 'once')
+          body.run_at = fromLocalInput(form.run_at) ?? undefined;
         if (form.execution_type === 'script') body.command = form.command.trim();
         await schedules.create(body);
         toasts.push('ok', 'Schedule created', { body: form.id.trim() });
@@ -306,7 +307,9 @@
             ariaLabel="Execution type"
           />
           <Seg
-            options={['cron', 'once']}
+            options={schedule?.schedule_type === 'manual'
+              ? ['manual', 'cron', 'once']
+              : ['cron', 'once']}
             bind:value={form.schedule_type}
             ariaLabel="Schedule kind"
           />
@@ -327,7 +330,7 @@
           <span class="cronh" aria-live="polite">
             {cronHelp ?? 'unrecognized expression — will run on the raw schedule'}
           </span>
-        {:else}
+        {:else if form.schedule_type === 'once'}
           <div class="t-field">
             <label for="sd-runat">run at</label>
             <input
