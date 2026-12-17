@@ -73,6 +73,7 @@
   .nm {
     font: 600 var(--fs-md) var(--font-mono);
     color: var(--tx0);
+    overflow-wrap: anywhere;
   }
   .sub {
     font: 400 var(--fs-2xs) var(--font-mono);

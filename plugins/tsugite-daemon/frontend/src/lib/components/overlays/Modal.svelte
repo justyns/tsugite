@@ -93,6 +93,7 @@
     border-radius: var(--r-lg);
     box-shadow: var(--sh-3);
     padding: 16px;
+    overflow-wrap: anywhere;
     display: grid;
     gap: 12px;
     animation: toastin var(--t-3) var(--ease);
