@@ -1,6 +1,7 @@
 """WorkspaceFilesMixin: agent-workspace file HTTP handlers for HTTPServer."""
 
 import asyncio
+import errno
 import mimetypes
 import shutil
 from collections import deque
@@ -287,10 +288,10 @@ class WorkspaceFilesMixin:
         except Exception:
             return JSONResponse({"error": "invalid JSON body"}, status_code=400)
 
-        path_str = body.get("path", "")
-        content = body.get("content")
-        if not path_str or content is None:
-            return JSONResponse({"error": "path and content required"}, status_code=400)
+        path_str = body.get("path") if isinstance(body, dict) else None
+        content = body.get("content") if isinstance(body, dict) else None
+        if not isinstance(path_str, str) or not isinstance(content, str) or not path_str:
+            return JSONResponse({"error": "path and content must be strings"}, status_code=400)
 
         max_size = self.config.max_workspace_file_size
         if len(content) > max_size:
@@ -302,13 +303,15 @@ class WorkspaceFilesMixin:
         # _is_text_mime is extension-based, so it also gates creation of new files.
         if not _is_text_mime(resolved):
             return JSONResponse({"error": "file type not editable"}, status_code=400)
-        if resolved.is_dir():
-            return JSONResponse({"error": "path is a directory"}, status_code=400)
 
         try:
+            if resolved.is_dir():
+                return JSONResponse({"error": "path is a directory"}, status_code=400)
             resolved.parent.mkdir(parents=True, exist_ok=True)
             await asyncio.to_thread(resolved.write_text, content, encoding="utf-8")
         except OSError as e:
+            if e.errno == errno.ENAMETOOLONG:
+                return JSONResponse({"error": "file name too long"}, status_code=400)
             return JSONResponse({"error": f"write failed: {e}"}, status_code=500)
 
         return JSONResponse({"status": "saved"})

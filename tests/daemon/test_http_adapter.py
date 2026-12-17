@@ -1573,6 +1573,20 @@ class TestWorkspaceSaveEndpoint:
         assert resp.json() == {"status": "saved"}
         assert (tmp_workspace / "notes.md").read_text() == "# Notes\n\nhello\n"
 
+    @pytest.mark.parametrize(
+        "body",
+        [
+            [1],
+            {"path": "a.md", "content": 5},
+            {"path": 5, "content": "a"},
+            {"path": "x" * 300 + ".md", "content": "a"},
+        ],
+    )
+    def test_rejects_bad_input_with_400(self, client, test_token, body):
+        resp = client.put("/api/workspace/content", json=body, headers={"Authorization": f"Bearer {test_token}"})
+        assert resp.status_code == 400, resp.text
+        assert resp.json()["error"]
+
     def test_creates_missing_file_in_new_subdir(self, client, test_token, tmp_workspace):
         resp = self._put(client, test_token, "kb/ops/runbook.md", "# Runbook\n")
         assert resp.status_code == 200, resp.text
