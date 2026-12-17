@@ -320,3 +320,25 @@ def test_parse_docs_example_agent():
 
     directives = extract_directives(agent.content)
     assert len(directives) >= 1
+
+
+@pytest.mark.parametrize(
+    "model, alias_value, valid",
+    [
+        ("cheap", "openai:gpt-4o-mini", True),
+        ("chain", ["openai:gpt-4o-mini", "ollama:qwen"], True),
+        ("unknown", None, False),
+    ],
+)
+def test_validate_agent_model_alias(tmp_path, monkeypatch, model, alias_value, valid):
+    from tsugite.config import update_config
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    if alias_value:
+        update_config(tmp_path / "tsugite" / "config.json", lambda cfg: cfg.model_aliases.update({model: alias_value}))
+    agent_file = tmp_path / "a.md"
+    agent_file.write_text(f"---\nname: a\nextends: none\nmodel: {model}\n---\n\n# A\n")
+
+    errors = validate_agent(parse_agent_file(agent_file))
+
+    assert (errors == []) is valid

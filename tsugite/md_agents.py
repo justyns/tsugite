@@ -574,8 +574,11 @@ def validate_agent(agent: Agent) -> List[str]:
     # Model is now optional - it will be loaded from config if not specified
 
     # Validate model format if specified
-    if agent.config.model and not _is_valid_model_format(agent.config.model):
-        errors.append(f"Invalid model format: {agent.config.model}")
+    if agent.config.model:
+        from .models import resolve_model_chain
+
+        if not all(_is_valid_model_format(m) for m in resolve_model_chain(agent.config.model)):
+            errors.append(f"Invalid model format: {agent.config.model}")
 
     # Validate tools exist
     for tool in agent.config.tools:
