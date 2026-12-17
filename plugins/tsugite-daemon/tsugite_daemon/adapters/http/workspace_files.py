@@ -294,7 +294,7 @@ class WorkspaceFilesMixin:
             return JSONResponse({"error": "path and content must be strings"}, status_code=400)
 
         max_size = self.config.max_workspace_file_size
-        if len(content) > max_size:
+        if len(content.encode("utf-8")) > max_size:
             return JSONResponse({"error": f"content too large (max {max_size // 1024}KB)"}, status_code=413)
 
         resolved, path_err = self._validate_workspace_path(adapter, path_str)

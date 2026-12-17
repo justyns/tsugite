@@ -1598,6 +1598,12 @@ class TestWorkspaceSaveEndpoint:
         assert resp.status_code == 200, resp.text
         assert (tmp_workspace / "existing.md").read_text() == "new\n"
 
+    @pytest.mark.parametrize("char,count,status", [("a", 1024 * 1024, 200), ("é", 600000, 413)])
+    def test_size_cap_counts_bytes(self, client, test_token, tmp_workspace, char, count, status):
+        resp = self._put(client, test_token, "big.md", char * count)
+        assert resp.status_code == status
+        assert (tmp_workspace / "big.md").exists() == (status == 200)
+
     def test_rejects_non_text_extension(self, client, test_token, tmp_workspace):
         resp = self._put(client, test_token, "image.png", "not really an image")
         assert resp.status_code == 400
