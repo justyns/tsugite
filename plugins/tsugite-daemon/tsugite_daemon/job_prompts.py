@@ -69,7 +69,8 @@ def _build_verifier_prompt(job: Job, worker_output: str, prose_acs: Optional[lis
         "directly inspectable. For any criterion about a file's existence, contents, or "
         "structure, read the actual file (`read_file`, or `run` for listings) before "
         "deciding - do not fail a criterion just because the worker's summary doesn't "
-        "inline the contents."
+        "inline the contents. Each code block starts with an empty namespace: "
+        "read and evaluate a file in the same block."
     )
     if job.repo:
         parts.append(f"Repo: {job.repo}")
