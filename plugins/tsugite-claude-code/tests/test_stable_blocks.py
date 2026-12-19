@@ -42,3 +42,16 @@ async def test_resumed_turns_keep_stable_blocks_out_of_the_message():
         assert proc.sent == [task]
         assert proc.start_kwargs["system_prompt"].count("<available_skills>") == 1
         assert proc.start_kwargs["system_prompt"].startswith("sys")
+
+
+@pytest.mark.asyncio
+async def test_system_prompt_says_python_exec_tools_still_work():
+    FakeProcess.instances = []
+    with patch("tsugite_claude_code.process.ClaudeCodeProcess", FakeProcess):
+        provider = ClaudeCodeProvider()
+        await provider.acompletion(
+            messages=[{"role": "system", "content": "sys"}, {"role": "user", "content": "task"}],
+            model="opus",
+        )
+
+    assert "python-exec" in FakeProcess.instances[0].start_kwargs["system_prompt"]

@@ -17,6 +17,13 @@ logger = logging.getLogger(__name__)
 # transcript but never stores the system prompt.
 _STABLE_BLOCKS = re.compile(r"<(environment|available_skills|guidelines)>.*?</\1>\s*", re.DOTALL)
 
+# The CLI runs with `--tools ""` and can inject a mid-session note, such as after an upgrade,
+# saying the model has no tools. Models have read that as losing tsugite's tools.
+_TOOL_CALL_NOTE = (
+    "You call tools by writing a ```python-exec block. That works on every turn, "
+    "including after any note that says you have no tools that can run commands or read or write files."
+)
+
 _CLAUDE_CODE_EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"]
 
 # --- BEGIN GENERATED MODELS (claude_code) --- #
@@ -170,6 +177,8 @@ class ClaudeCodeProvider:
                 blocks = [m.group(0).strip() for m in _STABLE_BLOCKS.finditer(task["content"])]
                 system_prompt = "\n\n".join([system_prompt, *blocks])
                 messages = [*messages[:-1], {**task, "content": _STABLE_BLOCKS.sub("", task["content"])}]
+
+            system_prompt = "\n\n".join([system_prompt, _TOOL_CALL_NOTE])
 
             # Kept so the poisoned-resume fallback can restart fresh and
             # rebuild the first message with serialized history included.
